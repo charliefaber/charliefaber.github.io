@@ -1,4 +1,4 @@
-# Local preview with live reload: `docker compose up`, then open http://localhost:4000/?site
+# Local preview with live reload: `docker compose up`, then open http://localhost:4000
 # Saving any file rebuilds the site and refreshes the browser. Ctrl+C to stop.
 services:
   site:

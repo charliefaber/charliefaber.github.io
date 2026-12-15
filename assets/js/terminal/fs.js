@@ -110,10 +110,11 @@ export function buildFileSystem({ resume: r, posts = [] }, { storage = null } = 
     underline('CONTACT'),
     '',
     `Email:     ${r.email}`,
+    `LinkedIn:  https://www.linkedin.com/in/${r.linkedin}/`,
     `GitHub:    https://github.com/${r.github}`,
     `Location:  ${r.location}`,
     '',
-    "Tip: run 'email' or 'start github' to open these.",
+    "Tip: run 'email', 'linkedin' or 'github' to open these.",
   ].join('\n');
 
   const readme = [
@@ -142,7 +143,7 @@ export function buildFileSystem({ resume: r, posts = [] }, { storage = null } = 
     { mtime: new Date(`${p.date}T09:00:00`), url: p.url, title: p.title },
   ));
 
-  const pdf = file('resume.pdf', '', { size: 304219, url: r.resume_pdf, binary: true });
+  const pdf = file('resume.pdf', '', { size: 239929, url: r.resume_pdf, binary: true });
 
   const faber = dir('Faber', [
     file('about.txt', about),
