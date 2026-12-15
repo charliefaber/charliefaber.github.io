@@ -87,6 +87,24 @@ export class Terminal {
   scrollToBottom() {
     const s = this.dom.screen;
     s.scrollTop = s.scrollHeight;
+    this.keepCursorVisible();
+  }
+
+  /**
+   * Mobile keyboards can cover the bottom of the terminal even after it is resized (iOS doesn't
+   * always report or apply the new size in time). Measure the cursor line against the area the
+   * keyboard leaves visible, and if it is covered, pad the bottom of the screen and scroll it into view.
+   */
+  keepCursorVisible() {
+    const vv = window.visualViewport;
+    const s = this.dom.screen;
+    if (!vv || Math.abs(vv.scale - 1) > 0.01) return;
+    const visibleBottom = vv.offsetTop + vv.height;
+    const pad = Math.max(0, Math.ceil(s.getBoundingClientRect().bottom - visibleBottom));
+    s.style.setProperty('--kb-pad', `${pad}px`);
+    const line = this.dom.input.closest('.term__input') ?? this.dom.input;
+    const over = line.getBoundingClientRect().bottom - visibleBottom;
+    if (over > 0) s.scrollTop += Math.ceil(over);
   }
 
   get lineCount() { return this.dom.output.childElementCount; }
@@ -188,8 +206,12 @@ export class Terminal {
         root.style.setProperty('--vv-top', zoomed ? '' : `${vv.offsetTop}px`);
         if (!zoomed && document.activeElement === this.dom.input) this.scrollToBottom();
       };
-      vv.addEventListener('resize', fit);
-      vv.addEventListener('scroll', fit);
+      // iOS can report the final keyboard size late, so check again once the animation settles.
+      let settle;
+      const onChange = () => { fit(); clearTimeout(settle); settle = setTimeout(fit, 350); };
+      vv.addEventListener('resize', onChange);
+      vv.addEventListener('scroll', onChange);
+      input.addEventListener('focus', () => { clearTimeout(settle); settle = setTimeout(fit, 350); });
       fit();
     }
   }
