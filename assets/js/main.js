@@ -1,4 +1,6 @@
 // Switches between the terminal and the full site, and boots the terminal lazily.
+import { initFlipboard } from './flipboard.js';
+
 const html = document.documentElement;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let terminal; // Promise<Terminal>, created on first use so site-only visitors never pay for it
@@ -57,3 +59,5 @@ document.addEventListener('keydown', (e) => {
 document.querySelectorAll('a[href="/?terminal"]').forEach((a) => a.setAttribute('data-action', 'terminal'));
 
 if (html.dataset.view === 'terminal') loadTerminal().then((t) => t.autoFocus());
+
+initFlipboard();
