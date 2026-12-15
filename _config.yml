@@ -1,5 +1,33 @@
-title: "Charlie Faber - Resume & Blog"
-baseurl: "" # the subpath of your site, e.g. /blog
-url: "https://charliefaber.github.io" # your GitHub Pages URL
+title: Charlie Faber
+description: >-
+  Charlie Faber — Lead Software Engineer in Atlanta, GA. Salesforce architect,
+  Georgia Tech M.S. CS (Machine Learning). Resume, blog, and an interactive terminal.
+url: "https://charliefaber.com"
+baseurl: ""
+lang: en_US
+author:
+  name: Charlie Faber
+  url: "https://charliefaber.com"
+image: /assets/img/og.jpg
+social:
+  name: Charlie Faber
+  links:
+    - "https://github.com/charliefaber"
+
 markdown: kramdown
-theme: minima
+permalink: /blog/:year/:month/:day/:title/
+
+# All of these are whitelisted on GitHub Pages — no custom build needed.
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+  - jekyll-feed
+
+exclude:
+  - README.md
+  - .idea/
+  - .vscode/
+  - node_modules/
+  - package.json
+  - package-lock.json
+  - tests/
