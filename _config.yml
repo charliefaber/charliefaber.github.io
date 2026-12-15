@@ -1,18 +1,32 @@
 title: Charlie Faber
+# Home page <title>: "Charlie Faber | <tagline>" (jekyll-seo-tag). Keep it under ~60 characters.
+tagline: Principal Software Engineer & Salesforce Architect
+# Meta description for search results: keep it under ~155 characters.
 description: >-
-  Charlie Faber — Principal Software Engineer in Atlanta, GA. Salesforce architect,
-  Georgia Tech M.S. CS (Artificial Intelligence). Resume, blog, and an interactive terminal.
+  Charlie Faber is a Principal Software Engineer in Atlanta building Salesforce Revenue Cloud,
+  CPQ, NetSuite, and AI systems. Resume and contact.
 url: "https://charliefaber.com"
 baseurl: ""
 lang: en_US
 author:
   name: Charlie Faber
   url: "https://charliefaber.com"
-image: /assets/img/og.jpg
 social:
   name: Charlie Faber
   links:
+    - "https://www.linkedin.com/in/charlie-faber-36536180/"
     - "https://github.com/charliefaber"
+
+# Every page gets the link-preview card (og:image + summary_large_image).
+defaults:
+  - scope:
+      path: ""
+    values:
+      image:
+        path: /assets/img/og.jpg
+        width: 1200
+        height: 630
+        alt: Charlie Faber, Principal Software Engineer
 
 markdown: kramdown
 permalink: /blog/:year/:month/:day/:title/
@@ -23,6 +37,7 @@ plugins:
   - jekyll-sitemap
   - jekyll-feed
 
+# Never publish working files that land in the repo folder.
 exclude:
   - README.md
   - .idea/
@@ -32,3 +47,5 @@ exclude:
   - Gemfile
   - Gemfile.lock
   - docker-compose.yml
+  - "*.docx"
+  - "*.csv"

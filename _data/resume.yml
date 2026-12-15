@@ -8,7 +8,22 @@ tagline: Software Engineer · AI Enthusiast · Lifelong Learner
 location: Atlanta, GA
 email: charliefaber@gmail.com
 github: charliefaber
-resume_pdf: /resume.pdf
+linkedin: charlie-faber-36536180
+photo: /assets/img/charlie-faber
+resume_pdf: /charlie-faber-resume.pdf
+# Optional one-liner under the hero, e.g. "Open to AI engineering roles." Leave empty to hide.
+availability:
+
+# Headline numbers shown in the hero. Each one is backed by a bullet below.
+stats:
+  - value: "1,300+"
+    label: vendor contracts saved by Click-to-Cancel
+  - value: "24,000+"
+    label: payments through a billing portal I built
+  - value: "500,000+"
+    label: customers migrated across Salesforce orgs
+  - value: "9"
+    label: Salesforce certifications, incl. Application Architect
 
 summary: >-
   I'm a Principal Software Engineer at The Knot Worldwide, where I build the Salesforce
@@ -25,14 +40,13 @@ experience:
     start: 2025-04-01
     end: Present
     highlights:
-      - Own the Salesforce to NetSuite ERP integration that syncs every contract and subscription to finance, adding fallout handling and automated retries that reached zero permanent failures across 15,000+ callouts.
-      - Building Global Self Checkout (GSCO), the successor to CPQ and Quote-to-Cash, which pairs a Revenue Cloud (RLM/RCA) back end with a unified portal so self-service buyers and sales reps sell from one product catalog.
-      - Built The Knot's shared Claude AI repo with skills, documentation, and development standards for the org, and set up secure authentication so Claude develops in our pipeline under strict production guardrails.
+      - Architected Global Self Checkout, the successor to CPQ and Quote-to-Cash, pairing a Revenue Cloud back end with a unified portal so self-service buyers and sales reps sell from one product catalog.
       - Launched a Click-to-Cancel flow with targeted retention offers that saved more than 1,300 vendor contracts in its first year, while the quarterly save rate more than doubled from 7% to 15%.
-      - Designed discount guardrails and Deal Desk rules, and average new-business discount fell from 36% to 31%.
-      - Own vendor identity and provisioning across Salesforce and WeddingPro with SAML Just-in-Time SSO and provisioning APIs, and hardened security by moving integrations to OAuth and adding least-privilege profiles.
-      - Run Salesforce release engineering, shipping 43+ production releases with Copado and now Gearset.
-      - Resolved 541 production defects as Critical and Blocker bugs fell from about 51 a month to 4.
+      - Designed the Salesforce-to-NetSuite ERP integration that syncs every contract and subscription to finance, with fallout handling and automated retries that reached zero permanent failures across 15,000+ callouts.
+      - Resolved 500+ production defects and tech-debt items, cutting critical bugs from about 50 a month to 4.
+      - Built The Knot's shared Claude AI repo with skills, documentation, and development standards, and set up secure authentication so Claude develops in our pipeline under strict production guardrails.
+      - Led vendor identity and provisioning across Salesforce and WeddingPro with SAML Just-in-Time SSO and provisioning APIs, and hardened security by moving integrations to OAuth and adding least-privilege profiles.
+      - Run Salesforce release engineering, shipping production releases every two weeks with Gearset.
 
   - role: Lead Software Engineer
     company: The Knot Worldwide
@@ -40,10 +54,11 @@ experience:
     start: 2021-11-01
     end: 2025-04-01
     highlights:
-      - Led the Quote-to-Cash rebuild on a new Salesforce org integrating CPQ, Stripe, NetSuite, and WeddingPro, then ran testing and the mid-2023 cutover and fixed 48 Blocker bugs to stabilize production after go-live.
-      - Built Stripe payments and a vendor billing portal that has processed 24,000+ payments from 10,000+ vendors.
+      - Rebuilt Quote-to-Cash on a new Salesforce org (CPQ, Stripe, NetSuite, WeddingPro), leading migration, testing, cutover, and hypercare through go-live.
+      - Engineered Stripe payments and a vendor billing portal that processed 24,000+ payments from 10,000+ vendors.
+      - Designed discount guardrails and approval rules, and average new-business discount fell from 36% to 31%.
       - Migrated account, contract, and subscription data for 500,000+ customers across Salesforce instances.
-      - Authored The Knot's Salesforce development standards, completed 82 code reviews, and built Apex libraries.
+      - Authored The Knot's Salesforce development standards, reviewed code daily, and built Apex libraries.
 
   - role: Senior Salesforce Developer
     company: Cognizant
