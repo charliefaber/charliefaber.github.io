@@ -53,7 +53,8 @@ html[data-view='terminal'] body { overflow: hidden; }
 .term__screen {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1rem clamp(.75rem, 2vw, 1.5rem) 2rem;
+  /* --kb-pad: extra room when a mobile keyboard still covers the bottom (set in terminal.js) */
+  padding: 1rem clamp(.75rem, 2vw, 1.5rem) calc(2rem + var(--kb-pad, 0px));
   scrollbar-width: thin;
   scrollbar-color: var(--t-dim) transparent;
   cursor: text;
