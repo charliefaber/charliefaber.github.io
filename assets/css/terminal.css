@@ -1,0 +1,152 @@
+/* ==========================================================================
+   Terminal skin (C:\Faber>) — only loaded on the home page
+   ========================================================================== */
+
+/* View switching: <html data-view> is set before first paint by view.js */
+html[data-view='terminal'] .site { display: none; }
+html:not([data-view='terminal']) .term { display: none; }
+html[data-view='terminal'] body { overflow: hidden; }
+
+.term {
+  --t-bg: #000;
+  --t-fg: #33ff66;
+  --t-dim: color-mix(in srgb, var(--t-fg) 62%, var(--t-bg));
+  --t-accent: color-mix(in srgb, var(--t-fg) 70%, #fff);
+  --t-err: color-mix(in srgb, #ff5f56 80%, var(--t-fg));
+  --t-chrome: color-mix(in srgb, var(--t-fg) 9%, var(--t-bg));
+  --t-font: 'Share Tech Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  --t-box: 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', Menlo, ui-monospace, monospace;
+
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--t-bg);
+  color: var(--t-fg);
+  font: 16px/1.4 var(--t-font);
+  transition: background-color .3s, color .3s;
+}
+.term ::selection { background: var(--t-fg); color: var(--t-bg); }
+
+/* ---------- Title bar ---------- */
+.term__titlebar {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .45rem .75rem .45rem 1rem;
+  background: var(--t-chrome);
+  border-bottom: 1px solid color-mix(in srgb, var(--t-fg) 18%, transparent);
+  font-size: 14px;
+}
+.term__title { opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.term__site-btn {
+  flex-shrink: 0;
+  font: inherit; color: var(--t-bg); background: var(--t-fg);
+  border: 0; border-radius: 4px; padding: .3rem .8rem; cursor: pointer;
+  transition: filter .15s;
+}
+.term__site-btn:hover { filter: brightness(1.15); }
+.term :focus-visible { outline: 1px dashed var(--t-fg); outline-offset: 2px; }
+
+/* ---------- Screen ---------- */
+.term__screen {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem clamp(.75rem, 2vw, 1.5rem) 2rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--t-dim) transparent;
+  cursor: text;
+}
+.line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 1.4em;
+}
+.line.echo { color: var(--t-fg); }
+.line.dim, .dim { color: var(--t-dim); }
+.line.accent, .accent { color: var(--t-accent); }
+.line.err { color: var(--t-err); }
+.box, .line.box { font-family: var(--t-box); line-height: 1.25; }
+
+.t-cmd, .t-link {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: .2em;
+}
+.t-cmd:hover, .t-link:hover { background: var(--t-fg); color: var(--t-bg); text-decoration: none; }
+
+/* winfetch card */
+.fetch { display: flex; flex-wrap: wrap; gap: .5rem 3ch; padding-block: .25rem; }
+.fetch__art { margin: 0; font-size: 15px; }
+.fetch__swatches { display: flex; flex-wrap: wrap; gap: 0; margin-top: .6rem; max-width: 24ch; }
+.fetch__swatches span { width: 3ch; height: 1.1em; }
+
+/* ---------- Input line ---------- */
+.term__input { display: flex; align-items: baseline; }
+.term__prompt { white-space: pre-wrap; flex-shrink: 0; }
+.term__field { position: relative; display: block; flex: 1; min-width: 0; }
+.term__field input {
+  display: block; width: 100%;
+  font: inherit; line-height: inherit; color: inherit; background: transparent;
+  border: 0; outline: 0; padding: 0; margin: 0;
+  caret-color: transparent;
+}
+.term__field input:focus-visible { outline: 0; } /* the blinking caret is the focus indicator */
+/* cmd.exe-style underscore caret, positioned by column (monospace → 1ch per char) */
+.term__caret {
+  position: absolute; left: 0; bottom: .05em;
+  width: 1ch; height: .2em;
+  font: inherit;
+  background: var(--t-fg);
+  transform: translateX(calc(var(--col, 0) * 1ch - var(--scroll, 0px)));
+  pointer-events: none;
+}
+.term__caret[data-phase='0'] { animation: caret-a 1.06s steps(1) infinite; }
+.term__caret[data-phase='1'] { animation: caret-b 1.06s steps(1) infinite; }
+@keyframes caret-a { 50% { opacity: 0; } }
+@keyframes caret-b { 50% { opacity: 0; } }
+.term__caret.is-selecting { opacity: 0; }
+.term__input:not(:focus-within) .term__caret { animation: none; opacity: .35; }
+/* While a command runs the input stays focused (to catch Ctrl+C) but is invisible. */
+.term.is-busy .term__input { opacity: 0; }
+
+/* ---------- Quick-command chips (touch devices / small screens) ---------- */
+.term__chips {
+  display: none; gap: .5rem; overflow-x: auto; scrollbar-width: none;
+  padding: .6rem .75rem calc(.6rem + env(safe-area-inset-bottom));
+  background: var(--t-chrome);
+  border-top: 1px solid color-mix(in srgb, var(--t-fg) 18%, transparent);
+}
+.term__chips button {
+  flex-shrink: 0; font: 14px var(--t-font); color: var(--t-fg); background: transparent;
+  border: 1px solid color-mix(in srgb, var(--t-fg) 45%, transparent); border-radius: 999px;
+  padding: .35rem .85rem; cursor: pointer;
+}
+@media (pointer: coarse), (max-width: 40rem) { .term__chips { display: flex; } }
+
+/* ---------- CRT effect (toggle with `crt`) ---------- */
+.term.crt .term__screen { text-shadow: 0 0 .35em color-mix(in srgb, var(--t-fg) 55%, transparent); }
+.term.crt::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background:
+    repeating-linear-gradient(to bottom, rgb(0 0 0 / .18) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 60%, rgb(0 0 0 / .45) 100%);
+}
+
+/* ---------- Power off (shutdown) ---------- */
+.term.is-off .term__screen,
+.term.is-off .term__chips,
+.term.is-off .term__titlebar { animation: crt-off .6s ease-in forwards; }
+.term.is-off { background: #000; }
+@keyframes crt-off {
+  0%   { transform: none; filter: brightness(1); }
+  60%  { transform: scale(1, .004); filter: brightness(4); }
+  100% { transform: scale(0, .004); filter: brightness(8); opacity: 0; }
+}
+
+/* ---------- Matrix rain ---------- */
+.term__matrix { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .term__caret { animation: none !important; }
+  .term.is-off .term__screen, .term.is-off .term__chips, .term.is-off .term__titlebar { animation: none; opacity: 0; }
+}
