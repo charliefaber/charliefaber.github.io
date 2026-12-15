@@ -3,31 +3,65 @@ layout: null
 ---
 {%- assign r = site.data.resume -%}
 {%- assign current = r.experience | first -%}
+{%- assign linkedin = "https://www.linkedin.com/in/" | append: r.linkedin | append: "/" -%}
+{%- assign github = "https://github.com/" | append: r.github -%}
+{%- assign photo = r.photo | append: "-640.jpg" | absolute_url -%}
+{%- assign home = "/" | absolute_url -%}
+{%- assign skills = "" | split: "" -%}
+{%- for g in r.skills -%}{%- assign skills = skills | concat: g.items -%}{%- endfor -%}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   {% include head.html %}
   <link rel="stylesheet" href="{{ '/assets/css/terminal.css' | relative_url }}">
-  <!-- Tiny synchronous script: picks terminal vs. site before first paint (no flash), and preloads the terminal only when it will show. -->
+  <!-- Tiny synchronous script: picks site vs. terminal before first paint (no flash), and preloads the terminal only when it will show. -->
   <script src="{{ '/assets/js/view.js' | relative_url }}"></script>
   <script type="module" src="{{ '/assets/js/main.js' | relative_url }}"></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "Person",
-    "name": {{ r.name | jsonify }},
-    "jobTitle": {{ r.role | jsonify }},
-    "worksFor": { "@type": "Organization", "name": {{ current.company | jsonify }} },
-    "alumniOf": [{% for e in r.education %}{ "@type": "CollegeOrUniversity", "name": {{ e.school | jsonify }} }{% unless forloop.last %},{% endunless %}{% endfor %}],
-    "address": { "@type": "PostalAddress", "addressLocality": "Atlanta", "addressRegion": "GA", "addressCountry": "US" },
-    "url": {{ site.url | jsonify }},
-    "sameAs": ["https://github.com/{{ r.github }}"]
+    "@graph": [
+      {
+        "@type": "ProfilePage",
+        "@id": "{{ home }}#profile",
+        "url": "{{ home }}",
+        "name": {{ r.name | append: " — " | append: site.tagline | jsonify }},
+        "dateModified": "{{ site.time | date_to_xmlschema }}",
+        "mainEntity": { "@id": "{{ home }}#person" }
+      },
+      {
+        "@type": "Person",
+        "@id": "{{ home }}#person",
+        "name": {{ r.name | jsonify }},
+        "alternateName": "Charles Faber",
+        "givenName": "Charlie",
+        "familyName": "Faber",
+        "jobTitle": {{ r.role | jsonify }},
+        "description": {{ r.summary | jsonify }},
+        "image": "{{ photo }}",
+        "email": "mailto:{{ r.email }}",
+        "url": "{{ home }}",
+        "worksFor": { "@type": "Organization", "name": {{ current.company | jsonify }} },
+        "address": { "@type": "PostalAddress", "addressLocality": "Atlanta", "addressRegion": "GA", "addressCountry": "US" },
+        "alumniOf": [{% for e in r.education %}{ "@type": "CollegeOrUniversity", "name": {{ e.school | jsonify }} }{% unless forloop.last %},{% endunless %}{% endfor %}],
+        "knowsAbout": {{ skills | jsonify }},
+        "hasCredential": [
+          {%- for e in r.education %}
+          { "@type": "EducationalOccupationalCredential", "name": {{ e.degree | jsonify }}, "credentialCategory": "degree", "recognizedBy": { "@type": "CollegeOrUniversity", "name": {{ e.school | jsonify }} } },
+          {%- endfor %}
+          {%- for c in r.certifications %}
+          { "@type": "EducationalOccupationalCredential", "name": {{ c | jsonify }}, "credentialCategory": "certification", "recognizedBy": { "@type": "Organization", "name": "Salesforce" } }{% unless forloop.last %},{% endunless %}
+          {%- endfor %}
+        ],
+        "sameAs": ["{{ linkedin }}", "{{ github }}"]
+      }
+    ]
   }
   </script>
 </head>
 <body>
 
-  <!-- ============ Terminal ============ -->
+  <!-- ============ Terminal (opt-in: header button, ` key, or /?terminal) ============ -->
   <section id="terminal" class="term" aria-label="Interactive terminal resume">
     <div class="term__titlebar">
       <span class="term__title" id="term-title">C:\Faber\cmd.exe</span>
@@ -53,7 +87,7 @@ layout: null
     </nav>
   </section>
 
-  <!-- ============ Full site (also what crawlers & no-JS visitors get) ============ -->
+  <!-- ============ Full site: the default view, and what crawlers & no-JS visitors get ============ -->
   <div id="site" class="site">
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
@@ -63,7 +97,9 @@ layout: null
           <a href="#experience">Experience</a>
           <a href="#skills">Skills</a>
           <a href="#education">Education</a>
+          {%- if site.posts.size > 0 %}
           <a href="#blog">Blog</a>
+          {%- endif %}
           <a href="#contact">Contact</a>
         </nav>
         {% include theme-toggle.html %}
@@ -75,19 +111,45 @@ layout: null
 
     <main id="main">
       <section class="hero container" id="top">
-        <h1 class="hero__name">{{ r.name }}</h1>
-        <p class="hero__role">{{ r.role }} at {{ current.company }} · {{ r.location }}</p>
-        <p class="hero__tagline">{{ r.tagline }}</p>
-        <p class="hero__summary">{{ r.summary }}</p>
-        <div class="hero__actions">
-          <a class="btn btn--primary" href="{{ r.resume_pdf | relative_url }}#page=1" target="_blank" rel="noopener">View resume (PDF)</a>
-          <a class="btn" href="mailto:{{ r.email }}">Email me</a>
-          <a class="btn btn--ghost" href="https://github.com/{{ r.github }}" rel="noopener">GitHub</a>
+        <div class="hero__text">
+          <button type="button" class="hero__prompt" data-action="terminal">
+            <span class="prompt">C:\Faber&gt;</span>explore this resume in a terminal<span class="hero__caret" aria-hidden="true">_</span>
+          </button>
+          <h1 class="hero__name">{{ r.name }}</h1>
+          <p class="hero__role">{{ r.role }} at {{ current.company }} · {{ r.location }}</p>
+          {%- if r.availability %}
+          <p class="hero__status">{{ r.availability }}</p>
+          {%- endif %}
+          <p class="hero__summary">{{ r.summary }}</p>
+          <div class="hero__actions">
+            <a class="btn btn--primary" href="{{ r.resume_pdf | relative_url }}" download>Download resume <span aria-hidden="true">↓</span></a>
+            <a class="btn" href="{{ r.resume_pdf | relative_url }}" target="_blank" rel="noopener">View PDF</a>
+            <a class="btn" href="{{ linkedin }}" rel="noopener">LinkedIn</a>
+            <a class="btn btn--ghost" href="mailto:{{ r.email }}">Email</a>
+          </div>
         </div>
+        <picture class="hero__photo">
+          <source media="(min-width: 48.01rem)" width="400" height="500" sizes="17rem"
+                  srcset="{{ r.photo | append: '-portrait-400.jpg' | relative_url }} 400w, {{ r.photo | append: '-portrait-800.jpg' | relative_url }} 800w">
+          <img src="{{ r.photo | append: '-320.jpg' | relative_url }}" width="320" height="320" sizes="5.5rem"
+               srcset="{{ r.photo | append: '-320.jpg' | relative_url }} 320w, {{ r.photo | append: '-640.jpg' | relative_url }} 640w"
+               alt="Charlie Faber" fetchpriority="high">
+        </picture>
       </section>
 
+      {%- if r.stats %}
+      <section class="container stats-wrap" aria-label="Highlights">
+        <ul class="stats">
+          {%- for s in r.stats %}
+          <li><strong>{{ s.value }}</strong><span>{{ s.label }}</span></li>
+          {%- endfor %}
+        </ul>
+      </section>
+      {%- endif %}
+
       <section class="section container" id="experience" aria-labelledby="experience-h">
-        <h2 id="experience-h" class="section__title"><span aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>type resume\experience.txt</span><span class="sr-only">Experience</span></h2>
+        <p class="section__cmd" aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>type resume\experience.txt</p>
+        <h2 id="experience-h" class="section__title">Experience</h2>
         <ol class="timeline">
           {%- for job in r.experience %}
           <li class="job">
@@ -109,7 +171,8 @@ layout: null
       </section>
 
       <section class="section container" id="skills" aria-labelledby="skills-h">
-        <h2 id="skills-h" class="section__title"><span aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>type resume\skills.txt</span><span class="sr-only">Skills</span></h2>
+        <p class="section__cmd" aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>type resume\skills.txt</p>
+        <h2 id="skills-h" class="section__title">Skills</h2>
         <div class="skills">
           {%- for g in r.skills %}
           <div class="skills__group">
@@ -121,7 +184,8 @@ layout: null
       </section>
 
       <section class="section container" id="education" aria-labelledby="education-h">
-        <h2 id="education-h" class="section__title"><span aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>type resume\education.txt</span><span class="sr-only">Education &amp; Certifications</span></h2>
+        <p class="section__cmd" aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>type resume\education.txt</p>
+        <h2 id="education-h" class="section__title">Education &amp; Certifications</h2>
         <div class="cards">
           {%- for e in r.education %}
           <article class="card">
@@ -140,9 +204,10 @@ layout: null
         </ul>
       </section>
 
+      {%- if site.posts.size > 0 %}
       <section class="section container" id="blog" aria-labelledby="blog-h">
-        <h2 id="blog-h" class="section__title"><span aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>dir blog</span><span class="sr-only">Blog</span></h2>
-        {%- if site.posts.size > 0 %}
+        <p class="section__cmd" aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>dir blog</p>
+        <h2 id="blog-h" class="section__title">Blog</h2>
         <ul class="posts">
           {%- for post in site.posts %}
           <li class="post-card">
@@ -152,17 +217,17 @@ layout: null
           </li>
           {%- endfor %}
         </ul>
-        {%- else %}
-        <p>No posts yet.</p>
-        {%- endif %}
       </section>
+      {%- endif %}
 
       <section class="section container" id="contact" aria-labelledby="contact-h">
-        <h2 id="contact-h" class="section__title"><span aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>type contact.txt</span><span class="sr-only">Contact</span></h2>
-        <p>The fastest way to reach me is email.</p>
+        <p class="section__cmd" aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>type contact.txt</p>
+        <h2 id="contact-h" class="section__title">Contact</h2>
+        <p>The fastest way to reach me is email or LinkedIn.</p>
         <ul class="contact">
           <li><span>Email</span><a href="mailto:{{ r.email }}">{{ r.email }}</a></li>
-          <li><span>GitHub</span><a href="https://github.com/{{ r.github }}" rel="noopener">github.com/{{ r.github }}</a></li>
+          <li><span>LinkedIn</span><a href="{{ linkedin }}" rel="noopener">linkedin.com/in/{{ r.linkedin }}</a></li>
+          <li><span>GitHub</span><a href="{{ github }}" rel="noopener">github.com/{{ r.github }}</a></li>
           <li><span>Location</span>{{ r.location }}</li>
         </ul>
       </section>

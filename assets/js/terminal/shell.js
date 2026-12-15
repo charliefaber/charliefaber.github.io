@@ -479,10 +479,11 @@ export function createShell({ term, data, actions }) {
   });
   alias('history', 'doskey', (args) => (args[0] === '-c' ? ['/reinstall'] : ['/history']));
 
-  def('start', 'Opens a file, URL or a new window.', 'START [file | url | github | email | resume]\n\nExamples:\n  start resume.pdf\n  start github\n  start https://charliefaber.com', (args, { io, rest }) => {
+  def('start', 'Opens a file, URL or a new window.', 'START [file | url | linkedin | github | email | resume]\n\nExamples:\n  start resume.pdf\n  start github\n  start https://charliefaber.com', (args, { io, rest }) => {
     const target = rest.trim().replace(/^"|"$/g, '');
     if (!target) { window.open('/?terminal', '_blank', 'noopener'); return; }
     const shortcuts = {
+      linkedin: `https://www.linkedin.com/in/${r.linkedin}/`,
       github: `https://github.com/${r.github}`,
       email: `mailto:${r.email}`, mail: `mailto:${r.email}`,
       resume: r.resume_pdf, cv: r.resume_pdf,
@@ -869,6 +870,7 @@ export function createShell({ term, data, actions }) {
   def('experience', 'Shows professional experience.', 'EXPERIENCE', (a, ctx) => run('type C:\\Faber\\resume\\experience.txt', ctx), { group: 'portfolio' });
   def('contact', 'Shows how to reach me.', 'CONTACT', (a, ctx) => run('type C:\\Faber\\contact.txt', ctx), { group: 'portfolio' });
   def('email', 'Composes an email to Charlie.', 'EMAIL', (a, ctx) => run('start email', ctx), { group: 'portfolio', aliases: ['mail'] });
+  def('linkedin', 'Opens LinkedIn.', 'LINKEDIN', (a, ctx) => run('start linkedin', ctx), { group: 'portfolio' });
   def('github', 'Opens GitHub.', 'GITHUB', (a, ctx) => run('start github', ctx), { group: 'portfolio' });
   def('blog', 'Lists blog posts.', 'BLOG', (a, { io }) => {
     if (!data.posts.length) return io.print('No posts yet.');

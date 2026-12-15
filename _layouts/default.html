@@ -10,7 +10,9 @@
       <a class="brand" href="{{ '/#top' | relative_url }}">C:\Faber&gt;</a>
       <nav class="site-nav" aria-label="Primary">
         <a href="{{ '/#experience' | relative_url }}">Experience</a>
+        {%- if site.posts.size > 0 %}
         <a href="{{ '/#blog' | relative_url }}">Blog</a>
+        {%- endif %}
         <a href="{{ '/#contact' | relative_url }}">Contact</a>
       </nav>
       {% include theme-toggle.html %}
