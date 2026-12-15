@@ -177,8 +177,21 @@ export class Terminal {
     // "Press any key" also accepts a tap on mobile.
     root.addEventListener('pointerdown', () => this.resolveKey(''));
 
-    // Keep the prompt visible when the mobile keyboard opens.
-    window.visualViewport?.addEventListener('resize', () => this.scrollToBottom());
+    // Fit the terminal to the visible viewport so the mobile keyboard never covers the prompt.
+    // iOS Safari overlays the keyboard without shrinking 100dvh or fixed elements, so track the
+    // visual viewport's height and offset instead.
+    const vv = window.visualViewport;
+    if (vv) {
+      const fit = () => {
+        const zoomed = Math.abs(vv.scale - 1) > 0.01; // leave pinch-zoom alone
+        root.style.setProperty('--vv-height', zoomed ? '' : `${vv.height}px`);
+        root.style.setProperty('--vv-top', zoomed ? '' : `${vv.offsetTop}px`);
+        if (!zoomed && document.activeElement === this.dom.input) this.scrollToBottom();
+      };
+      vv.addEventListener('resize', fit);
+      vv.addEventListener('scroll', fit);
+      fit();
+    }
   }
 
   onKeyDown(e) {
