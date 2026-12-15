@@ -275,7 +275,7 @@ export function createShell({ term, data, actions }) {
     state.cwd = res.segs;
     if (tooHigh) {
       unlock('ceiling');
-      io.print("You can't go higher than C:\\. Charlie has tried.");
+      io.print("You can't go higher than C:\\, silly goose");
     }
   }, { aliases: ['chdir'] });
   alias('pwd', 'cd', () => []);
@@ -1042,7 +1042,6 @@ export function createShell({ term, data, actions }) {
     ['curiosity.exe', 1337, 640000, 'Running'],
     ['coffee.exe', 418, 96512, 'Running'],
     ['apex_compiler.exe', 2017, 262144, 'Running'],
-    ['claude.exe', 4096, 131072, 'Running'],
     ['rubber_duck.exe', 42, 1337, 'Running'],
     ['imposter_syndrome.exe', 404, 13, 'Suspended'],
   ];
@@ -1062,7 +1061,6 @@ export function createShell({ term, data, actions }) {
     'curiosity.exe': 'Access is denied. This process is critical.',
     'coffee.exe': 'Access is denied. Charlie depends on this process.',
     'apex_compiler.exe': 'A deployment is in progress. Try again after the release window.',
-    'claude.exe': 'Access is denied. It helped build this site.',
     'rubber_duck.exe': 'The duck is listening. Explain your problem to it instead.',
   };
   def('taskkill', 'Ends a running process.', 'TASKKILL [/F] /IM imagename\nTASKKILL [/F] /PID processid', async (args, { io, signal }) => {
@@ -1173,14 +1171,13 @@ export function createShell({ term, data, actions }) {
 
   // Things people type that aren't commands: [reply, achievement id].
   const SUDO = 'sudo? This is cmd. You need "Run as administrator", and Charlie has the only key.';
-  const VIM = "'vim' is not recognized... which is probably for the best — nobody ever gets out.";
+  const VIM = "'vim' is not recognized... probably for the best";
   const QUIT = "You're not in vim. But congrats, you'd have escaped.";
   const ANSWER = 'Correct. But what was the question?';
   const HI = "Hi there! Type 'help' to see what I can do.";
   const EGGS = {
     sudo: [SUDO, 'sudo'], su: [SUDO, 'sudo'], runas: [DENIED, 'sudo'],
     vim: [VIM, 'editor'], vi: [VIM.replace('vim', 'vi'), 'editor'],
-    emacs: ["'emacs' is not recognized. Try 'type' — it's a great operating system, lacking only a decent editor.", 'editor'],
     nano: ["'nano' is not recognized. Try: echo some text > notes.txt (and >> to add a line).", 'editor'],
     ':q': [QUIT, 'editor'], ':q!': [QUIT, 'editor'], ':wq': [QUIT, 'editor'], ':x': [QUIT, 'editor'],
     hello: [HI], hi: [HI],
@@ -1208,7 +1205,7 @@ export function createShell({ term, data, actions }) {
     io.print('');
     io.print(own
       ? "Just kidding about the resume: it's read-only, and backed up in git. Your own files, though... those really are gone."
-      : "Just kidding. The resume is read-only — and backed up in git. Nice try, though.", 'accent');
+      : 'Just kidding. The resume is read-only and backed up in git. Nice try, though.', 'accent');
   }
 
   /* ---------- dispatch ---------- */
