@@ -24,7 +24,7 @@ assets/js/terminal/
   terminal.js           I/O: output, input, caret, history, tab completion, keys
   shell.js              Commands (cmd.exe names, Unix aliases)
   fs.js                 Virtual file system: resume files (read-only) + visitor files (localStorage)
-  effects.js            Boot sequence, matrix, power-off
+  effects.js            Boot sequence, matrix, blue screen, screensaver, power-off
 ```
 
 ## URLs

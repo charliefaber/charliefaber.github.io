@@ -162,13 +162,36 @@ export function buildFileSystem({ resume: r, posts = [] }, { storage = null } = 
       'You found the hidden file. Nice — you know about dir /a.',
       '',
       "Secret #1: the prompt C:\\Faber> is a pun. C. Faber. Get it?",
-      'Secret #2: try "matrix", "color 0e", "git log" or "shutdown".',
-      'Secret #3: if you got this far, you should probably email me.',
-    ].join('\n'), { hidden: true }),
+      'Secret #2: this machine has more commands than HELP admits. Try "tracert",',
+      '           "tasklist", "clippy" or "git log". Salesforce people: try SOQL.',
+      'Secret #3: Windows never really deletes anything. Look at the top of C:\\.',
+      'Secret #4: type "secrets" to see which easter eggs you have found.',
+      'Secret #5: if you got this far, you should probably email me.',
+    ].join('\n'), { hidden: true, egg: 'hidden' }),
   ]);
+
+  const recycleBin = dir('$Recycle.Bin', [
+    file('first_resume_draft.txt', [
+      underline('RESUME (draft 1) (DO NOT SEND)'),
+      '',
+      'OBJECTIVE: To obtain a position.',
+      '',
+      'SKILLS',
+      '  * Microsoft Word (expert)',
+      '  * Typing (fast)',
+      '  * Detail-orientated',
+      '  * Proofreding',
+      '',
+      'EXPERIENCE',
+      '  * Built a website. It had a visitor counter. The counter said 3.',
+      '',
+      'REFERENCES: Available upon request. (Please do not request.)',
+    ].join('\n'), { mtime: new Date('2013-08-14T23:41:00'), egg: 'recycle' }),
+  ], { hidden: true, mtime: new Date('2013-08-14T23:42:00') });
 
   const root = dir('C:', [
     faber,
+    recycleBin,
     dir('Program Files', [], { locked: true }),
     dir('Windows', [], { locked: true }),
   ]);

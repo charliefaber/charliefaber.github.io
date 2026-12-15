@@ -1,6 +1,6 @@
 // The command interpreter: a cmd.exe look-alike for C:\Faber, with Unix names as aliases.
 import { el, sleep, store, reducedMotion, AbortedError } from './terminal.js';
-import { buildFileSystem, formatPath, parseDay, isYear, fmtMonth, FsError, MSG, within, makeFile } from './fs.js';
+import { buildFileSystem, formatPath, parseDay, isYear, fmtMonth, FsError, MSG, within, makeFile, wrap } from './fs.js';
 import * as fx from './effects.js';
 
 const NOT_RECOGNIZED = (name) => `'${name}' is not recognized as an internal or external command,\noperable program or batch file.`;
@@ -113,7 +113,62 @@ export function createShell({ term, data, actions }) {
     colors: store.get('cf:colors', DEFAULT_COLORS),
     crt: store.get('cf:crt', true),
     hinted: false, // explained once that resume files are read-only
+    ran: 0, // commands run this visit (for the "governor limit")
+    killed: new Set(), // processes ended with taskkill this visit
   };
+
+  /* ---------- easter-egg achievements (kept in this browser) ---------- */
+
+  // id: [name, what you did, hint while it's still hidden]
+  const ACHIEVEMENTS = {
+    hidden: ['Hidden File', 'Found secrets.txt.', 'Some files hide from a plain DIR.'],
+    recycle: ['Dumpster Diver', 'Read the first resume draft in the Recycle Bin.', 'Windows never really deletes anything. Look at the top of C:\\.'],
+    editor: ['Editor Wars', 'Reached for a text editor.', 'Reach for your favorite editor.'],
+    sudo: ['Power Hungry', 'Asked for admin rights.', 'Ask for more privileges.'],
+    nuke: ['Scorched Earth', 'Tried to wipe the drive.', 'Run something you should never run on a real machine.'],
+    shutdown: ['Power Cycle', 'Turned it off and on again.', 'Have you tried turning it off and on again?'],
+    matrix: ['Red Pill', 'Saw the code.', 'Wake up, Neo.'],
+    colors: ['Interior Decorator', 'Changed the colors.', 'Not a fan of green?'],
+    git: ['Version Controlled', 'Read the career history in git.', 'Careers have commit histories too.'],
+    tracert: ['Career Path', 'Traced the route to Charlie.', 'Trace the route to charliefaber.'],
+    soql: ['SOQL Speaker', 'Queried the resume in SOQL.', 'Speak Salesforce: SELECT something FROM somewhere.'],
+    governor: ['Governor Limit', 'Ran more than 100 commands in one visit.', 'Keep exploring. Salesforce would stop you eventually.'],
+    konami: ['Up Up Down Down', 'Entered the Konami code.', 'An old cheat code still works here.'],
+    clippy: ['It Looks Like...', 'Met an old friend from Office.', 'Summon an old Office assistant.'],
+    tasks: ['Task Manager', 'Listed the running processes.', 'What is Charlie running?'],
+    kill: ['Imposter No More', 'Ended a process that had to go.', 'Some processes deserve to be ended.'],
+    ipconfig: ['No Place Like Home', 'Checked the IP address.', "What's this machine's IP address?"],
+    defrag: ['Defragmented', 'Defragmented the skills.', 'Old disks needed tidying up.'],
+    win: ['GUI Person', 'Started Windows from the prompt.', 'Some people prefer windows to prompts.'],
+    xmas: ['Festive', 'Decorated the tree.', 'TREE has a seasonal switch.'],
+    screensaver: ['AFK', 'Let the screensaver kick in.', 'Walk away for a couple of minutes.'],
+    nightowl: ['Night Owl', 'Visited after midnight.', 'Come back after midnight.'],
+    deep: ['Deep Thought', 'Knew the answer.', "What's the answer to everything?"],
+    ceiling: ['Glass Ceiling', 'Tried to climb above C:\\.', 'Try to go higher than the top.'],
+    xyzzy: ['Adventurer', 'Said the magic word.', 'A magic word from an old adventure game.'],
+    hire: ['Good Judgment', 'Typed the best command there is.', 'One verb says it all.'],
+    teapot: ["I'm a Teapot", 'Asked for coffee.', 'Ask for a hot drink.'],
+  };
+  const EGG_KEY = 'cf:eggs';
+  const found = new Set(store.get(EGG_KEY, []).filter((id) => ACHIEVEMENTS[id]));
+  const unlocked = []; // waiting to be announced after the command's output
+
+  function unlock(id) {
+    if (!ACHIEVEMENTS[id] || found.has(id)) return;
+    found.add(id);
+    store.set(EGG_KEY, [...found]);
+    unlocked.push([id, found.size]);
+  }
+
+  /** Announces new achievements on screen, even when the command's output was redirected. */
+  function announce() {
+    const total = Object.keys(ACHIEVEMENTS).length;
+    for (const [id, n] of unlocked.splice(0)) {
+      term.print(`[Achievement unlocked: ${ACHIEVEMENTS[id][0]} — ${n}/${total}]`, 'accent');
+      if (n === 1) term.print(['Type ', term.cmd('secrets'), ' to see what else is hidden.'], 'dim');
+      if (n === total) term.print('You found every one. You should definitely email Charlie.', 'accent');
+    }
+  }
 
   const cwdPath = () => formatPath(state.cwd);
   const dynamicEnv = () => ({
@@ -157,7 +212,7 @@ export function createShell({ term, data, actions }) {
     interactive: true,
   };
   // Error messages, which cmd.exe writes to stderr: they stay on screen when output is redirected or piped.
-  const STDERR = /^(The system cannot find|Access is denied|The syntax of the command|The filename, directory name|A duplicate file name|There is not enough space|The process cannot access|The directory (is not empty|name is invalid)|Could Not Find|File Not Found|File not found|'.*' is not recognized|FINDSTR: |A subdirectory or file|The file cannot be copied|Cannot (perform|move)|Invalid number of parameters|rm: |\(Resume files are read-only)/;
+  const STDERR = /^(The system cannot find|Access is denied|The syntax of the command|The filename, directory name|A duplicate file name|There is not enough space|The process cannot access|The directory (is not empty|name is invalid)|Could Not Find|File Not Found|File not found|'.*' is not recognized|FINDSTR: |A subdirectory or file|The file cannot be copied|Cannot (perform|move)|Invalid number of parameters|rm: |\(Resume files are read-only|ERROR: |(MALFORMED_QUERY|INVALID_TYPE|INVALID_FIELD): |Unable to resolve)/;
   const isErr = (c) => typeof c === 'string' && STDERR.test(c);
 
   function captureIO(stderr = null) {
@@ -213,7 +268,15 @@ export function createShell({ term, data, actions }) {
     if (res?.locked || res?.node?.locked) return io.print(DENIED);
     if (!res?.node) return io.print(NO_PATH);
     if (res.node.type !== 'dir') return io.print('The directory name is invalid.');
+    // cmd.exe quietly stays at C:\ when .. would climb higher; we say something.
+    const { segs, parts } = fs.parse(state.cwd, target);
+    let depth = segs.length;
+    const tooHigh = parts.some((p) => (p === '..' ? --depth < 0 : (depth++, false)));
     state.cwd = res.segs;
+    if (tooHigh) {
+      unlock('ceiling');
+      io.print("You can't go higher than C:\\. Charlie has tried.");
+    }
   }, { aliases: ['chdir'] });
   alias('pwd', 'cd', () => []);
 
@@ -289,6 +352,7 @@ export function createShell({ term, data, actions }) {
           continue;
         }
         io.print(res.node.content);
+        unlock(res.node.egg);
       }
     }
   }, { aliases: ['more'] });
@@ -298,6 +362,7 @@ export function createShell({ term, data, actions }) {
 
   def('tree', 'Graphically displays the folder structure of a drive or path.', 'TREE [drive:][path] [/F] [/A]\n\n   /F   Display the names of the files in each folder.\n   /A   Use ASCII instead of extended characters.', (args, { io }) => {
     const flags = args.map((a) => a.toLowerCase());
+    if (flags.includes('/xmas')) return xmasTree(io);
     const withFiles = flags.includes('/f');
     const ascii = flags.includes('/a');
     const res = fs.resolve(state.cwd, args.find((a) => !a.startsWith('/')) ?? '');
@@ -321,7 +386,30 @@ export function createShell({ term, data, actions }) {
     walk(res.node, '');
     if (out.length === 3) out.push('No subfolders exist');
     io.print(out.join('\n'), 'box');
+    if (new Date().getMonth() === 11 && io.interactive) io.print(["(It's December. Try ", io.cmd('TREE /XMAS', 'tree /xmas'), '.)'], 'dim');
   });
+
+  /** TREE /XMAS: a different kind of tree, with randomly hung ornaments. */
+  function xmasTree(io) {
+    unlock('xmas');
+    const ornaments = [['o', 'xmas-r'], ['@', 'xmas-y'], ['*', 'xmas-b'], ['+', 'xmas-r'], ['o', 'xmas-y']];
+    const rows = [[['          ', ''], ['★', 'xmas-star']]];
+    for (let i = 0; i < 8; i++) {
+      const row = [[' '.repeat(9 - i) + '/', '']];
+      for (let j = 0; j < 2 * i + 1; j++) {
+        const [ch, cls] = Math.random() < 0.3 ? ornaments[(Math.random() * ornaments.length) | 0] : [i === 7 ? '_' : ' ', ''];
+        row.push([ch, cls]);
+      }
+      row.push(['\\', '']);
+      rows.push(row);
+    }
+    rows.push([['         |_|', '']]);
+    rows.push([['', '']]);
+    rows.push([['  Happy holidays from C:\\Faber>', 'accent']]);
+    if (!io.interactive) return io.print(rows.map((r) => r.map(([t]) => t).join('')).join('\n'));
+    const span = ([t, cls]) => (cls ? el('span', { className: cls }, t) : t);
+    io.print(rows.flatMap((r, i) => [...(i ? ['\n'] : []), ...r.map(span)]), 'box');
+  }
 
   def('cls', 'Clears the screen.', 'CLS', () => term.clear());
   alias('clear', 'cls');
@@ -360,6 +448,7 @@ export function createShell({ term, data, actions }) {
     const [bg, fg] = [m[1].toLowerCase(), m[2].toLowerCase()];
     if (bg === fg) return; // cmd.exe silently refuses identical colors
     setColors([PALETTE[bg], PALETTE[fg]]);
+    unlock('colors');
   });
 
   def('prompt', 'Changes the command prompt.', 'PROMPT [text]\n\n  $P  Current drive and path    $G  > (greater-than sign)\n  $D  Current date              $T  Current time\n  $N  Current drive             $V  Version number\n  $_  Carriage return/linefeed  $$  $ (dollar sign)\n\nType PROMPT without parameters to reset the prompt to $P$G (C:\\Faber>).', (a, { rest }) => {
@@ -407,7 +496,7 @@ export function createShell({ term, data, actions }) {
       const res = fs.resolve(state.cwd, target);
       if (!res?.node) return io.print(`The system cannot find the file ${target}.`);
       if (res.node.url) url = res.node.url;
-      else if (res.node.type === 'file') return io.print(res.node.content);
+      else if (res.node.type === 'file') { unlock(res.node.egg); return io.print(res.node.content); }
       else return run(`cd ${quote(target)}`, { io });
     }
     if (/\.pdf$/i.test(url)) url += '#page=1'; // open PDFs at the top of page 1
@@ -513,6 +602,7 @@ export function createShell({ term, data, actions }) {
 
   def('shutdown', 'Shuts down or restarts the computer.', 'SHUTDOWN [/s | /r]\n\n  /s  Shutdown the computer.\n  /r  Full shutdown and restart the computer.', async (args, { io, signal }) => {
     const restart = args.some((a) => /^[-/]r$/i.test(a));
+    unlock('shutdown');
     io.print(restart ? 'Restarting...' : "You're about to be signed off.");
     await sleep(600, signal);
     await fx.powerOff(term, signal, { restart });
@@ -790,6 +880,7 @@ export function createShell({ term, data, actions }) {
     const t = THEMES[(args[0] || '').toLowerCase()];
     if (!t) return io.print(['Themes: ', ...Object.keys(THEMES).flatMap((n) => [io.cmd(n, `theme ${n}`), ' '])]);
     setColors(t);
+    if (t !== DEFAULT_COLORS) unlock('colors');
   }, { group: 'portfolio' });
   def('crt', 'Toggles the CRT scanline effect.', 'CRT [on | off]', (args) => {
     state.crt = args[0] ? /on/i.test(args[0]) : !state.crt;
@@ -797,15 +888,23 @@ export function createShell({ term, data, actions }) {
     applyAppearance();
   }, { group: 'portfolio' });
   def('matrix', 'Wake up, Neo...', 'MATRIX', async (a, { io, signal }) => {
+    unlock('matrix');
     if (reducedMotion()) return io.print('The Matrix is disabled because you prefer reduced motion. Respect.');
     await fx.matrix(term, signal);
   }, { group: 'portfolio', aliases: ['cmatrix'] });
   def('site', 'Leaves the terminal for the full website.', 'SITE', () => actions.showSite(), { group: 'portfolio', aliases: ['gui', 'bypass'] });
 
   // --- Things people try ---
-  def('git', 'Version control for a career.', 'GIT [status | log]', (args, { io }) => {
+  def('git', 'Version control for a career.', 'GIT [status | log | blame | commit | push]', (args, { io }) => {
     const sub = (args[0] || '').toLowerCase();
-    if (sub === 'status') return io.print("On branch main\nYour branch is up to date with 'origin/main'.\n\nnothing to commit, working tree clean");
+    const one = {
+      status: "On branch main\nYour branch is up to date with 'origin/main'.\n\nnothing to commit, working tree clean",
+      blame: "Charlie. It's always Charlie.",
+      commit: 'Already committed. Ask The Knot.',
+      push: args.some((a) => /^(-f|--force)$/i.test(a)) ? ' ! [rejected]        main -> main (force push)\nerror: be kind to your coworkers.' : 'Everything up-to-date',
+    }[sub];
+    if (one || sub === 'log') unlock('git');
+    if (one) return io.print(one);
     if (sub === 'log') {
       [...r.experience].forEach((j, i) => {
         const hash = [...`${j.company}${j.start}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).padStart(7, '0').slice(0, 7);
@@ -816,21 +915,279 @@ export function createShell({ term, data, actions }) {
       });
       return;
     }
-    io.print("usage: git [status | log]\n(This is a resume, not a repo. But it's version-controlled anyway.)");
+    io.print("usage: git [status | log | blame | commit | push]\n(This is a resume, not a repo. But it's version-controlled anyway.)");
   }, { hidden: true });
 
+  const CLIPPY = [' __', '/  \\', '|  |', '@  @', '|  |', '|| |/', '|| ||', '|\\_/|', '\\___/'];
+  def('clippy', 'Summons an old friend.', 'CLIPPY [message]\n\nWith a message, Clippy says it. Without one, Clippy offers help.', async (args, ctx) => {
+    const { io, signal } = ctx;
+    unlock('clippy');
+    let said = ctx.rest.trim();
+    if (/^\/cow\b/i.test(said)) {
+      said = said.replace(/^\/cow\s*/i, '');
+      io.print("'cowsay' is not recognized. This is a Windows shop, so Clippy will take it from here.", 'dim');
+    }
+    const lines = wrap(said || "It looks like you're trying to hire an engineer. Would you like help?", 32).split('\n');
+    const w = Math.max(...lines.map((l) => l.length));
+    const bubble = [` ${'_'.repeat(w + 2)}`, `/${' '.repeat(w + 2)}\\`, ...lines.map((l) => `| ${l.padEnd(w)} |`), `\\${'_'.repeat(w + 2)}/`];
+    const rows = Array.from({ length: Math.max(CLIPPY.length, bubble.length) }, (_, i) => `${(CLIPPY[i] ?? '').padEnd(6)}${i === Math.min(3, bubble.length - 2) ? '<-' : '  '}${bubble[i] ?? ''}`.trimEnd());
+    io.print(rows.join('\n'), 'box');
+    if (said) return;
+    if (await confirm('Yes/No (Y/N)? ', signal)) return run('email', ctx);
+    io.print('Clippy will remember this.');
+  }, { hidden: true });
+  alias('cowsay', 'clippy', (args) => ['/cow', ...args]);
+
+  def('tracert', 'Traces the route to a host.', 'TRACERT [host]', async (args, { io, signal }) => {
+    const host = args.find((a) => !/^[-/]/.test(a)) || 'charliefaber';
+    const here = location.hostname || 'charliefaber.com';
+    if (!/^(charlie|faber|charliefaber|localhost|127\.0\.0\.1)(\.(com|github\.io))?$/i.test(host) && host !== here) {
+      return io.print(`Unable to resolve target system name ${host}.\n(Only one route is worth tracing here: try tracert charliefaber.)`);
+    }
+    unlock('tracert');
+    const months = (j) => Math.max(1, Math.round(((j.end === 'Present' ? new Date() : parseDay(j.end)) - parseDay(j.start)) / 2.6298e9));
+    const probe = (t) => `${lpad(t, 6)} ms`.repeat(3);
+    const pause = () => sleep(reducedMotion() || !io.interactive ? 0 : 450, signal);
+    io.print(`\nTracing route to ${here} [127.0.0.1]\nover a maximum of 30 hops:\n`);
+    const hops = [...r.experience].reverse(); // oldest job first
+    for (const [i, j] of hops.entries()) {
+      await pause();
+      io.print(`${lpad(i + 1, 3)} ${probe(months(j))}  ${j.company} [${j.role}]`);
+    }
+    await pause();
+    io.print(`${lpad(hops.length + 1, 3)} ${probe('<1')}  you are here [${here}]`);
+    io.print('\nTrace complete.');
+    io.print('(1 ms = 1 month on the job.)', 'dim');
+  }, { hidden: true, aliases: ['traceroute'] });
+
+  // --- SOQL over the resume: SELECT Name FROM Skill WHERE Category LIKE '%Sales%' ---
+  const SOBJECTS = {
+    experience: {
+      label: 'Experience', rows: () => r.experience,
+      fields: { Role: (j) => j.role, Company: (j) => j.company, Location: (j) => j.location, StartDate: (j) => fmtMonth(j.start), EndDate: (j) => fmtMonth(j.end) },
+      sortBy: { StartDate: (j) => String(j.start), EndDate: (j) => (j.end === 'Present' ? '9999' : String(j.end)) }, // dates, not "Nov 2017"
+    },
+    education: {
+      label: 'Education', rows: () => r.education,
+      fields: { Degree: (e) => e.degree, Focus: (e) => e.focus ?? '', School: (e) => e.school, Location: (e) => e.location, Year: (e) => String(e.year) },
+    },
+    certification: { label: 'Certification', rows: () => r.certifications, fields: { Name: (c) => c } },
+    skill: {
+      label: 'Skill', rows: () => r.skills.flatMap((g) => g.items.map((name) => ({ name, group: g.group }))),
+      fields: { Name: (s) => s.name, Category: (s) => s.group },
+    },
+  };
+  const SOQL_RE = /^select\s+(.+?)\s+from\s+(\w+)(?:\s+where\s+(\w+)\s*(=|!=|like)\s*'([^']*)')?(?:\s+order\s+by\s+(\w+)(?:\s+(asc|desc))?)?(?:\s+limit\s+(\d+))?\s*;?$/i;
+  def('select', 'Queries the resume in SOQL.', "SELECT fields FROM object [WHERE field = | != | LIKE 'value'] [ORDER BY field [ASC | DESC]] [LIMIT n]\n\nObjects: Experience, Education, Certification, Skill (the __c suffix works too).\nFIELDS(ALL) and COUNT() work. Example:\n\n  SELECT Name, Category FROM Skill WHERE Name LIKE '%Cloud%'", (args, { io, rest }) => {
+    unlock('soql');
+    const q = `select ${rest}`.trim();
+    const m = SOQL_RE.exec(q);
+    const star = () => {
+      io.print("MALFORMED_QUERY: unexpected token: '*'");
+      io.print('(SOQL has no SELECT *. Try SELECT FIELDS(ALL) FROM Experience.)', 'dim');
+    };
+    if (!m) {
+      if (/^select\s+\*/i.test(q)) return star();
+      return io.print("MALFORMED_QUERY: unable to parse the query.\nExpected: SELECT fields FROM object [WHERE field = 'value'] [ORDER BY field] [LIMIT n]");
+    }
+    const [, fieldList, objName, whereField, op, value, orderField, dir, limit] = m;
+    const obj = SOBJECTS[objName.toLowerCase().replace(/__c$/, '').replace(/s$/, '')];
+    if (!obj) return io.print(`INVALID_TYPE: sObject type '${objName}' is not supported. If you are attempting to use a custom object, be sure to append the '__c' after the entity name.`);
+    const field = (name) => Object.keys(obj.fields).find((f) => f.toLowerCase() === name.toLowerCase());
+    const bad = (name) => io.print(`INVALID_FIELD: No such column '${name}' on entity '${obj.label}'.`);
+
+    const count = /^count\(\s*\)$/i.test(fieldList.trim());
+    let cols = [];
+    if (!count) {
+      for (const f of fieldList.split(',').map((x) => x.trim())) {
+        if (/^fields\((all|standard)\)$/i.test(f)) { cols.push(...Object.keys(obj.fields)); continue; }
+        if (f === '*') return star();
+        if (!field(f)) return bad(f);
+        cols.push(field(f));
+      }
+      cols = [...new Set(cols)];
+    }
+
+    let rows = obj.rows();
+    if (whereField) {
+      const wf = field(whereField);
+      if (!wf) return bad(whereField);
+      const test = op.toLowerCase() === 'like'
+        ? ((re) => (v) => re.test(v))(new RegExp(`^${value.replace(/[.+^${}()|[\]\\*?]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.')}$`, 'i'))
+        : (v) => (v.toLowerCase() === value.toLowerCase()) === (op === '=');
+      rows = rows.filter((row) => test(obj.fields[wf](row)));
+    }
+    if (orderField) {
+      const of = field(orderField);
+      if (!of) return bad(orderField);
+      const key = obj.sortBy?.[of] ?? obj.fields[of];
+      rows = [...rows].sort((a, b) => key(a).localeCompare(key(b), 'en', { numeric: true }) * (/desc/i.test(dir ?? '') ? -1 : 1));
+    }
+    if (limit) rows = rows.slice(0, Number(limit));
+
+    if (count) return io.print(`expr0\n─────\n${rows.length}`);
+    if (!rows.length) return io.print('Total number of records retrieved: 0.');
+    const table = rows.map((row) => cols.map((c) => obj.fields[c](row)));
+    const widths = cols.map((c, i) => Math.max(c.length, ...table.map((t) => t[i].length)));
+    const line = (cells) => cells.map((v, i) => pad(v, widths[i])).join('  ').trimEnd();
+    io.print([line(cols.map((c) => c.toUpperCase())), widths.map((w) => '─'.repeat(w)).join('  '), ...table.map(line)].join('\n'), 'box');
+    io.print(`Total number of records retrieved: ${rows.length}.`, 'dim');
+  }, { hidden: true });
+
+  // --- Task manager ---
+  const PROCESSES = [
+    ['System Idle Process', 0, 8, 'Running'],
+    ['System', 4, 1024, 'Running'],
+    ['cmd.exe', 1984, 4096, 'Running'],
+    ['curiosity.exe', 1337, 640000, 'Running'],
+    ['coffee.exe', 418, 96512, 'Running'],
+    ['apex_compiler.exe', 2017, 262144, 'Running'],
+    ['claude.exe', 4096, 131072, 'Running'],
+    ['rubber_duck.exe', 42, 1337, 'Running'],
+    ['imposter_syndrome.exe', 404, 13, 'Suspended'],
+  ];
+  def('tasklist', 'Displays the running processes.', 'TASKLIST', (args, { io }) => {
+    unlock('tasks');
+    io.print(`\n${pad('Image Name', 25)} ${lpad('PID', 8)} ${pad('Session Name', 16)} ${lpad('Mem Usage', 12)}  Status`);
+    io.print(`${'='.repeat(25)} ${'='.repeat(8)} ${'='.repeat(16)} ${'='.repeat(12)}  ${'='.repeat(9)}`);
+    for (const [name, pid, mem, status] of PROCESSES) {
+      if (state.killed.has(name)) continue;
+      io.print(`${pad(name, 25)} ${lpad(pid, 8)} ${pad(pid < 10 ? 'Services' : 'Console', 16)} ${lpad(`${num(mem)} K`, 12)}  ${status}`);
+    }
+  }, { hidden: true, aliases: ['ps', 'top', 'taskmgr'] });
+
+  const REFUSALS = {
+    'system idle process': 'This is critical system process. Taskkill cannot end this process.',
+    system: 'This is critical system process. Taskkill cannot end this process.',
+    'curiosity.exe': 'Access is denied. This process is critical.',
+    'coffee.exe': 'Access is denied. Charlie depends on this process.',
+    'apex_compiler.exe': 'A deployment is in progress. Try again after the release window.',
+    'claude.exe': 'Access is denied. It helped build this site.',
+    'rubber_duck.exe': 'The duck is listening. Explain your problem to it instead.',
+  };
+  def('taskkill', 'Ends a running process.', 'TASKKILL [/F] /IM imagename\nTASKKILL [/F] /PID processid', async (args, { io, signal }) => {
+    const at = (flag) => args[args.findIndex((a) => a.toLowerCase() === flag) + 1];
+    const im = args.some((a) => /^\/im$/i.test(a)) ? at('/im') : null;
+    const pid = args.some((a) => /^\/pid$/i.test(a)) ? at('/pid') : null;
+    if (!im && !pid) return io.print('ERROR: Invalid syntax. Neither /FI nor /PID nor /IM were specified.\nType "TASKKILL /?" for usage.');
+    const proc = PROCESSES.find(([name, id]) => !state.killed.has(name) && (im ? name.toLowerCase() === im.toLowerCase() : String(id) === pid));
+    if (!proc) return io.print(`ERROR: The process "${im ?? pid}" not found.`);
+    const [name, id] = proc;
+    const refusal = REFUSALS[name.toLowerCase()];
+    if (refusal) return io.print(`ERROR: The process "${name}" with PID ${id} could not be terminated.\nReason: ${refusal}`);
+    io.print(`SUCCESS: The process "${name}" with PID ${id} has been terminated.`);
+    if (name === 'imposter_syndrome.exe') {
+      state.killed.add(name);
+      unlock('kill');
+      return io.print('Good riddance.', 'dim');
+    }
+    // cmd.exe: ending the shell you're typing in closes the window.
+    await sleep(600, signal);
+    actions.showSite();
+  }, { hidden: true });
+  const killArgs = (args) => noDashes(args).flatMap((a) => (/^\d+$/.test(a) ? ['/pid', a] : ['/im', a]));
+  alias('kill', 'taskkill', killArgs);
+  alias('pkill', 'taskkill', killArgs);
+  alias('killall', 'taskkill', killArgs);
+
+  def('ipconfig', 'Displays the network configuration.', 'IPCONFIG [/ALL]', (args, { io }) => {
+    unlock('ipconfig');
+    const all = args.some((a) => /^[-/]all$/i.test(a));
+    const host = location.hostname || 'charliefaber.com';
+    // Dot leaders counted back from the colon, like Windows: "IPv4 Address. . . : ", "Subnet Mask . . : "
+    const row = (k, v) => io.print(`   ${k}${Array.from({ length: Math.max(0, 34 - k.length) }, (_, i) => ((34 - k.length - i) % 2 ? '.' : ' ')).join('')} : ${v}`);
+    io.print('\nFaber OS IP Configuration\n');
+    if (all) {
+      row('Host Name', 'FABER-PC');
+      row('Primary Dns Suffix', host);
+      row('Node Type', 'Hybrid (human + coffee)');
+      io.print('');
+    }
+    io.print('Ethernet adapter Career:\n');
+    row('Connection-specific DNS Suffix', host);
+    if (all) {
+      row('Description', 'Caffeinated Gigabit Engineer');
+      row('Physical Address', 'C0-DE-FA-BE-20-17');
+      row('DHCP Enabled', 'No (hand-configured since 2017)');
+    }
+    row('IPv4 Address', "127.0.0.1 (there's no place like it)");
+    row('Subnet Mask', '255.255.255.0');
+    row('Default Gateway', r.experience[0].company);
+  }, { hidden: true, aliases: ['ifconfig'] });
+
+  def('defrag', 'Defragments the skills on a drive.', 'DEFRAG [volume]', async (args, { io, signal }) => {
+    unlock('defrag');
+    const SHADES = ['█', '▓', '▒', '░'];
+    const used = r.skills.flatMap((g, i) => Array(g.items.length * 3).fill(SHADES[i % SHADES.length]));
+    const sorted = [...used, ...Array(Math.max(12, Math.round(used.length / 4))).fill('·')];
+    const disk = [...sorted];
+    for (let i = disk.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [disk[i], disk[j]] = [disk[j], disk[i]]; }
+    const render = (blocks) => Array.from({ length: Math.ceil(blocks.length / 40) }, (_, i) => blocks.slice(i * 40, i * 40 + 40).join('')).join('\n');
+    io.print('Invoking defragmentation on FABER (C:)...\n');
+    const grid = io.interactive ? io.print(render(disk), 'box') : null;
+    const status = grid ? io.print('') : null;
+    if (grid && status && !reducedMotion()) {
+      const todo = disk.filter((b, i) => b !== sorted[i]).length || 1;
+      let done = 0;
+      for (let i = 0; i < disk.length; i++) {
+        if (disk[i] === sorted[i]) continue;
+        const j = disk.indexOf(sorted[i], i + 1);
+        [disk[i], disk[j]] = [disk[j], disk[i]];
+        done += disk[j] === sorted[j] ? 2 : 1;
+        grid.textContent = render(disk);
+        status.textContent = `Defragmenting... ${Math.min(99, Math.round((done / todo) * 100))}%`;
+        await sleep(35, signal);
+      }
+    }
+    if (grid) { grid.textContent = render(sorted); status?.remove(); } else io.print(render(sorted));
+    io.print(r.skills.map((g, i) => `${SHADES[i % SHADES.length]} ${g.group}`).concat('· Free space').join('   '), 'dim');
+    io.print('\nDefragmentation complete. Skills are now contiguous.\n0 fragmented files. 0% fragmented.');
+  }, { hidden: true });
+
+  def('win', 'Starts Windows.', 'WIN', async (a, { io, signal }) => {
+    unlock('win');
+    io.print('Starting Windows...');
+    const bar = io.interactive && !reducedMotion() ? io.print('') : null;
+    for (let i = 0; bar && i <= 24; i++) {
+      bar.textContent = `[${'█'.repeat(i)}${' '.repeat(24 - i)}]`;
+      await sleep(50, signal);
+    }
+    actions.showSite();
+  }, { hidden: true, aliases: ['startx', 'windows', 'win95'] });
+
+  def('secrets', 'Lists the easter eggs you have found.', 'SECRETS [/RESET]\n\n  /RESET  Forgets every easter egg you have found.', async (args, { io, signal }) => {
+    if (/^[-/]reset$/i.test(args[0] || '')) {
+      if (!(await confirm('Forget every easter egg you have found (Y/N)? ', signal))) return;
+      found.clear();
+      store.set(EGG_KEY, []);
+      return io.print('Forgotten. Happy hunting.');
+    }
+    const all = Object.entries(ACHIEVEMENTS);
+    io.print(`EASTER EGGS FOUND: ${found.size} of ${all.length}`, 'accent');
+    io.print('');
+    for (const [id, [name, did, hint]] of all) {
+      if (found.has(id)) io.print(`  [x] ${pad(name, 20)}${did}`);
+      else io.print(`  [ ] ${pad('?'.repeat(name.length), 20)}${hint}`, 'dim');
+    }
+  }, { hidden: true, aliases: ['achievements', 'eggs'] });
+
+  // Things people type that aren't commands: [reply, achievement id].
+  const SUDO = 'sudo? This is cmd. You need "Run as administrator", and Charlie has the only key.';
+  const VIM = "'vim' is not recognized... which is probably for the best — nobody ever gets out.";
+  const QUIT = "You're not in vim. But congrats, you'd have escaped.";
+  const ANSWER = 'Correct. But what was the question?';
+  const HI = "Hi there! Type 'help' to see what I can do.";
   const EGGS = {
-    sudo: 'sudo? This is cmd. You need "Run as administrator", and Charlie has the only key.',
-    su: 'sudo? This is cmd. You need "Run as administrator", and Charlie has the only key.',
-    runas: DENIED,
-    vim: "'vim' is not recognized... which is probably for the best — nobody ever gets out.",
-    vi: "'vi' is not recognized... which is probably for the best — nobody ever gets out.",
-    emacs: "'emacs' is not recognized. Try 'type' — it's a great operating system, lacking only a decent editor.",
-    nano: "'nano' is not recognized. Try: echo some text > notes.txt (and >> to add a line).",
-    hello: "Hi there! Type 'help' to see what I can do.", hi: "Hi there! Type 'help' to see what I can do.",
-    xyzzy: 'Nothing happens.',
-    hire: "Excellent decision. Run 'email' and let's talk.",
-    coffee: "Error 418: I'm a teapot.",
+    sudo: [SUDO, 'sudo'], su: [SUDO, 'sudo'], runas: [DENIED, 'sudo'],
+    vim: [VIM, 'editor'], vi: [VIM.replace('vim', 'vi'), 'editor'],
+    emacs: ["'emacs' is not recognized. Try 'type' — it's a great operating system, lacking only a decent editor.", 'editor'],
+    nano: ["'nano' is not recognized. Try: echo some text > notes.txt (and >> to add a line).", 'editor'],
+    ':q': [QUIT, 'editor'], ':q!': [QUIT, 'editor'], ':wq': [QUIT, 'editor'], ':x': [QUIT, 'editor'],
+    hello: [HI], hi: [HI],
+    xyzzy: ['Nothing happens.', 'xyzzy'],
+    hire: ["Excellent decision. Run 'email' and let's talk.", 'hire'],
+    coffee: ["Error 418: I'm a teapot.", 'teapot'],
+    42: [ANSWER, 'deep'], answer: [ANSWER, 'deep'],
   };
 
   /* ---------- the dangerous-looking stuff ---------- */
@@ -840,6 +1197,7 @@ export function createShell({ term, data, actions }) {
     return (/(-rf|-fr|\/s)/.test(a) && /(^|\s)(\/|\*|c:\\?|\\|~)(\s|$)/.test(a)) || /^c:\\?$/.test(a.trim());
   }
   async function nuke({ io, signal }) {
+    unlock('nuke');
     const all = [];
     const walk = (node, segs) => node.children.forEach((c) => (c.type === 'dir' ? walk(c, [...segs, c.name]) : all.push(formatPath([...segs, c.name]))));
     walk(fs.get(fs.home), fs.home);
@@ -865,7 +1223,8 @@ export function createShell({ term, data, actions }) {
   }
 
   async function runSimple(text, ctx) {
-    let line = expand(text).trim();
+    // SOQL's LIKE '%x%' would look like %VARIABLES% to cmd: leave those lines alone.
+    let line = (/^\s*select\s/i.test(text) ? text : expand(text)).trim();
     if (!line) return;
     // cmd.exe quirks: "cd.." "cd\" "dir/w" work without a space.
     line = line.replace(/^(cd|chdir|dir|tree|type)(?=[\\/.])(?!\.\w)/i, '$1 ');
@@ -891,7 +1250,10 @@ export function createShell({ term, data, actions }) {
       if (finalArgs[0] === '/?') return showHelp(command.name, ctx.io);
       return command.run(finalArgs, { ...ctx, rest });
     }
-    if (EGGS[name]) return ctx.io.print(EGGS[name]);
+    if (Object.hasOwn(EGGS, name)) {
+      unlock(EGGS[name][1]);
+      return ctx.io.print(EGGS[name][0]);
+    }
 
     // Typing a file name "opens" it, like cmd.exe does.
     const res = fs.resolve(state.cwd, first);
@@ -949,8 +1311,17 @@ export function createShell({ term, data, actions }) {
   }
 
   async function execute(line, { signal }) {
-    await run(line, { io: screenIO, signal });
-    renderPrompt();
+    try {
+      await run(line, { io: screenIO, signal });
+      if (line.trim() && ++state.ran === 101) {
+        term.print('System.LimitException: Too many SOQL queries: 101', 'err');
+        term.print("(That's a Salesforce joke: you've run 101 commands. Nothing is actually limited. Keep going.)", 'dim');
+        unlock('governor');
+      }
+    } finally {
+      announce();
+      renderPrompt();
+    }
   }
 
   /* ---------- completion ---------- */
@@ -973,6 +1344,10 @@ export function createShell({ term, data, actions }) {
     io.print(`(c) ${r.name}. All rights reserved.`);
     io.print('');
     io.print(`Welcome! I'm ${r.name.split(' ')[0]}, ${r.role} at ${r.experience[0].company}.`);
+    if (new Date().getHours() < 4) {
+      io.print('Burning the midnight oil? Same.');
+      unlock('nightowl');
+    }
     io.print(['Type ', io.cmd('help'), ' for commands, ', io.cmd('winfetch'), ' for the summary, or ', io.cmd('exit'), ' for the full site.']);
   }
 
@@ -989,8 +1364,51 @@ export function createShell({ term, data, actions }) {
     }
     if (signal?.aborted) throw new AbortedError();
     banner();
+    announce();
     renderPrompt();
   }
+
+  /* ---------- things that happen without a command ---------- */
+
+  const terminalShown = () => document.documentElement.dataset.view === 'terminal' && document.visibilityState === 'visible';
+
+  // The Konami code: ↑ ↑ ↓ ↓ ← → ← → B A shows a blue screen, then restarts.
+  const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
+  let konami = 0;
+  term.dom.root.addEventListener('keydown', (e) => {
+    if (term.job) { konami = 0; return; }
+    const key = e.key.toLowerCase();
+    konami = key === KONAMI[konami] ? konami + 1 : key === KONAMI[0] ? 1 : 0;
+    if (konami < KONAMI.length) return;
+    konami = 0;
+    e.preventDefault(); // keep the final "a" out of the input
+    term.value = '';
+    term.histIndex = term.history.length;
+    term.task(async (signal) => {
+      unlock('konami');
+      await fx.bsod(term, signal, { certs: r.certifications.length });
+      term.clear();
+      await fx.powerOff(term, signal, { restart: true });
+      await startup({ forceBoot: true, signal });
+    }, { blankAfter: false });
+  });
+
+  // Idle for two minutes: the screensaver.
+  const IDLE_MS = 2 * 60 * 1000;
+  let idle;
+  const resetIdle = () => {
+    clearTimeout(idle);
+    idle = setTimeout(() => {
+      if (term.job || reducedMotion() || !terminalShown()) return resetIdle();
+      term.task(async (signal) => {
+        unlock('screensaver');
+        await fx.screensaver(term, signal);
+        announce();
+      });
+    }, IDLE_MS);
+  };
+  for (const ev of ['keydown', 'pointerdown', 'pointermove', 'wheel']) document.addEventListener(ev, resetIdle, { passive: true });
+  resetIdle();
 
   applyAppearance();
   renderPrompt();

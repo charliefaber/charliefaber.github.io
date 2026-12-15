@@ -149,6 +149,21 @@ html[data-view='terminal'] body { overflow: hidden; }
 /* ---------- Matrix rain ---------- */
 .term__matrix { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; }
 
+/* ---------- Blue screen (Konami code) ---------- */
+.term__bsod {
+  position: absolute; inset: 0; z-index: 4; margin: 0; overflow: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  background: #0000aa; color: #fff;
+  font: clamp(11px, 1.9vw, 17px)/1.35 var(--t-box);
+  white-space: pre-wrap; text-shadow: none;
+}
+
+/* ---------- tree /xmas ornaments ---------- */
+.xmas-star { color: #f9f1a5; }
+.xmas-r { color: #e74856; }
+.xmas-y { color: #ffb000; }
+.xmas-b { color: #61d6d6; }
+
 @media (prefers-reduced-motion: reduce) {
   .term__caret { animation: none !important; }
   .term.is-off .term__screen, .term.is-off .term__chips, .term.is-off .term__titlebar { animation: none; opacity: 0; }
