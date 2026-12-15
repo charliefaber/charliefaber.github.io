@@ -1,83 +1,184 @@
+---
+layout: null
+---
+{%- assign r = site.data.resume -%}
+{%- assign current = r.experience | first -%}
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Charlie Faber Terminal</title>
-  <!-- Google Font for a retro, thinner look -->
-  <link href="https://fonts.googleapis.com/css?family=Share+Tech+Mono" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  {% include head.html %}
+  <link rel="stylesheet" href="{{ '/assets/css/terminal.css' | relative_url }}">
+  <!-- Tiny synchronous script: picks terminal vs. site before first paint (no flash). -->
+  <script src="{{ '/assets/js/view.js' | relative_url }}"></script>
+  <script type="module" src="{{ '/assets/js/main.js' | relative_url }}"></script>
+  <link rel="modulepreload" href="{{ '/assets/js/terminal/terminal.js' | relative_url }}">
+  <link rel="modulepreload" href="{{ '/assets/js/terminal/shell.js' | relative_url }}">
+  <link rel="modulepreload" href="{{ '/assets/js/terminal/fs.js' | relative_url }}">
+  <link rel="modulepreload" href="{{ '/assets/js/terminal/effects.js' | relative_url }}">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": {{ r.name | jsonify }},
+    "jobTitle": {{ r.role | jsonify }},
+    "worksFor": { "@type": "Organization", "name": {{ current.company | jsonify }} },
+    "alumniOf": [{% for e in r.education %}{ "@type": "CollegeOrUniversity", "name": {{ e.school | jsonify }} }{% unless forloop.last %},{% endunless %}{% endfor %}],
+    "address": { "@type": "PostalAddress", "addressLocality": "Atlanta", "addressRegion": "GA", "addressCountry": "US" },
+    "url": {{ site.url | jsonify }},
+    "sameAs": ["https://github.com/{{ r.github }}"]
+  }
+  </script>
 </head>
 <body>
-  <!-- Terminal Interface -->
-  <div id="terminal" class="terminal-container">
-    <button class="bypass-button" onclick="bypassTerminal()">Bypass Terminal</button>
-    <div id="output"></div>
-    <div class="input-line">
-      <span class="prompt" id="prompt"></span>
-      <!-- Using a contenteditable div to allow custom caret positioning -->
-      <div id="commandInput" class="command-input" contenteditable="true"></div>
-      <!-- Custom blinking caret -->
-      <span id="customCaret" class="custom-caret"></span>
-    </div>
-  </div>
 
-  <!-- Full Site Content (Hidden by default) -->
-  <div id="fullsite">
-    <header>
-      <div class="header-logo">
-        <img src="/logo.png" alt="Logo" />
+  <!-- ============ Terminal ============ -->
+  <section id="terminal" class="term" aria-label="Interactive terminal résumé">
+    <div class="term__titlebar">
+      <span class="term__title" id="term-title">C:\Faber\cmd.exe</span>
+      <button type="button" class="term__site-btn" data-action="site">View full site <span aria-hidden="true">→</span></button>
+    </div>
+    <div class="term__screen" id="term-screen">
+      <div id="term-output" class="term__output" role="log" aria-label="Terminal output"></div>
+      <div class="term__input" id="term-input-line">
+        <span class="term__prompt" id="term-prompt" aria-hidden="true">C:\Faber&gt;</span>
+        <span class="term__field">
+          <input id="term-input" type="text" aria-label="Type a command and press Enter. Type help for a list of commands."
+                 autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+          <span class="term__caret" id="term-caret" aria-hidden="true"></span>
+        </span>
       </div>
-      <h1>Charlie Faber</h1>
-      <p>Software Engineer | AI Specialist | Lifelong Learner</p>
-      <nav>
-        <a href="#about">About</a>
-        <a href="#resume">Resume</a>
-        <a href="#blog">Blog</a>
-        <a href="#contact">Contact</a>
-      </nav>
+    </div>
+    <nav class="term__chips" aria-label="Quick commands">
+      <button type="button" data-cmd="help">help</button>
+      <button type="button" data-cmd="dir">dir</button>
+      <button type="button" data-cmd="winfetch">winfetch</button>
+      <button type="button" data-cmd="type resume\experience.txt">experience</button>
+      <button type="button" data-cmd="start resume.pdf">resume.pdf</button>
+    </nav>
+  </section>
+
+  <!-- ============ Full site (also what crawlers & no-JS visitors get) ============ -->
+  <div id="site" class="site">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a class="brand" href="#top">C:\Faber&gt;</a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="#experience">Experience</a>
+          <a href="#skills">Skills</a>
+          <a href="#education">Education</a>
+          <a href="#blog">Blog</a>
+          <a href="#contact">Contact</a>
+        </nav>
+        <button type="button" class="btn btn--term" data-action="terminal" title="Switch to the terminal (`)">
+          <span aria-hidden="true">&gt;_</span> Terminal
+        </button>
+      </div>
     </header>
 
-    <section id="about">
-      <h2>About Me</h2>
-      <p>
-        As a highly motivated Software Engineer, I am currently dedicated to simplifying wedding planning for couples globally at The Knot Worldwide. With a Bachelor's in Computer Science and multiple Salesforce certifications, pursuing a Master's in Computer Science with a focus on Machine Learning excites me. I aim to leverage cutting-edge technologies and develop intelligent systems that drive positive global impact.
-      </p>
-    </section>
+    <main id="main">
+      <section class="hero container" id="top">
+        <img class="hero__logo" src="{{ '/assets/img/logo.webp' | relative_url }}" width="264" height="90" alt="C:/Faber logo" fetchpriority="high">
+        <h1 class="hero__name">{{ r.name }}</h1>
+        <p class="hero__role">{{ r.role }} at {{ current.company }} · {{ r.location }}</p>
+        <p class="hero__tagline">{{ r.tagline }}</p>
+        <p class="hero__summary">{{ r.summary }}</p>
+        <div class="hero__actions">
+          <a class="btn btn--primary" href="{{ r.resume_pdf | relative_url }}" download>Download résumé (PDF)</a>
+          <a class="btn" href="mailto:{{ r.email }}">Email me</a>
+          <a class="btn btn--ghost" href="https://github.com/{{ r.github }}" rel="noopener">GitHub</a>
+        </div>
+      </section>
 
-    <section id="resume">
-      <h2>Resume</h2>
-      <p><a href="resume.pdf" target="_blank">Download PDF</a></p>
-    </section>
+      <section class="section container" id="experience" aria-labelledby="experience-h">
+        <h2 id="experience-h">Experience</h2>
+        <ol class="timeline">
+          {%- for job in r.experience %}
+          <li class="job">
+            <div class="job__head">
+              <h3 class="job__role">{{ job.role }}</h3>
+              <p class="job__meta">{{ job.company }} · {{ job.location }}</p>
+              <p class="job__dates">
+                <time datetime="{{ job.start | date: '%Y-%m' }}">{{ job.start | date: "%b %Y" }}</time> –
+                {% if job.end == "Present" %}Present{% else %}<time datetime="{{ job.end | date: '%Y-%m' }}">{{ job.end | date: "%b %Y" }}</time>{% endif %}
+              </p>
+            </div>
+            <ul class="job__highlights">
+              {%- for h in job.highlights %}
+              <li>{{ h }}</li>
+              {%- endfor %}
+            </ul>
+          </li>
+          {%- endfor %}
+        </ol>
+      </section>
 
-    <section id="blog">
-      <h2>Blog</h2>
-      <div>
-        <article>
-          <h3><a href="blog/post1.html">Introducing Myself: The Journey Behind This Website</a></h3>
-          <p><em>March 25, 2025</em></p>
-          <p>Read about my journey, experience, and the inspiration behind creating this website.</p>
-        </article>
-        <article>
-          <h3><a href="blog/post2.html">Top 5 VS Code Extensions I Use Daily</a></h3>
-          <p><em>March 20, 2025</em></p>
-          <p>Discover the essential VS Code extensions that enhance my workflow and productivity.</p>
-        </article>
-      </div>
-    </section>
+      <section class="section container" id="skills" aria-labelledby="skills-h">
+        <h2 id="skills-h">Skills</h2>
+        <div class="skills">
+          {%- for g in r.skills %}
+          <div class="skills__group">
+            <h3>{{ g.group }}</h3>
+            <ul class="tags">{% for s in g.items %}<li>{{ s }}</li>{% endfor %}</ul>
+          </div>
+          {%- endfor %}
+        </div>
+      </section>
 
-    <section id="contact">
-      <h2>Contact</h2>
-      <p>Phone: 404-542-5773</p>
-      <p>Email: <a href="mailto:charliefaber@gmail.com">charliefaber@gmail.com</a></p>
-      <p>Or find me on <a href="https://github.com/charliefaber" target="_blank">GitHub</a></p>
-    </section>
+      <section class="section container" id="education" aria-labelledby="education-h">
+        <h2 id="education-h">Education &amp; Certifications</h2>
+        <div class="cards">
+          {%- for e in r.education %}
+          <article class="card">
+            <h3>{{ e.degree }}</h3>
+            {% if e.focus %}<p class="card__focus">Focus: {{ e.focus }}</p>{% endif %}
+            <p>{{ e.school }} · {{ e.location }}</p>
+            <p class="card__muted">{{ e.year }}</p>
+          </article>
+          {%- endfor %}
+        </div>
+        <h3 class="subhead" id="certifications">{{ r.certifications | size }} Salesforce certifications</h3>
+        <ul class="certs">
+          {%- for c in r.certifications %}
+          <li>{{ c | remove_first: "Salesforce " }}</li>
+          {%- endfor %}
+        </ul>
+      </section>
 
-    <footer>
-      <p>&copy; 2025 Charlie Faber</p>
-    </footer>
+      <section class="section container" id="blog" aria-labelledby="blog-h">
+        <h2 id="blog-h">Blog</h2>
+        {%- if site.posts.size > 0 %}
+        <ul class="posts">
+          {%- for post in site.posts %}
+          <li class="post-card">
+            <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%B %-d, %Y" }}</time>
+            <h3><a href="{{ post.url | relative_url }}">{{ post.title }}</a></h3>
+            <p>{{ post.excerpt | strip_html | strip }}</p>
+          </li>
+          {%- endfor %}
+        </ul>
+        {%- else %}
+        <p>No posts yet.</p>
+        {%- endif %}
+      </section>
+
+      <section class="section container" id="contact" aria-labelledby="contact-h">
+        <h2 id="contact-h">Contact</h2>
+        <p>The fastest way to reach me is email.</p>
+        <ul class="contact">
+          <li><span>Email</span><a href="mailto:{{ r.email }}">{{ r.email }}</a></li>
+          <li><span>GitHub</span><a href="https://github.com/{{ r.github }}" rel="noopener">github.com/{{ r.github }}</a></li>
+          <li><span>Location</span>{{ r.location }}</li>
+        </ul>
+      </section>
+    </main>
+
+    {% include footer.html %}
   </div>
 
-  <script src="script.js"></script>
+  <!-- Data for the terminal's virtual file system: generated from _data/resume.yml + _posts -->
+  <script type="application/json" id="site-data">
+  {"resume":{{ r | jsonify }},"posts":[{% for post in site.posts %}{"title":{{ post.title | jsonify }},"date":{{ post.date | date: "%Y-%m-%d" | jsonify }},"url":{{ post.url | relative_url | jsonify }},"slug":{{ post.slug | jsonify }},"text":{{ post.content | strip_html | strip | jsonify | replace: "</", "<\/" }}}{% unless forloop.last %},{% endunless %}{% endfor %}]}
+  </script>
 </body>
 </html>
