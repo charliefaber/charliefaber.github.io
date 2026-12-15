@@ -3,7 +3,7 @@
 # Edit here only.
 
 name: Charlie Faber
-role: Lead Software Engineer
+role: Principal Software Engineer
 tagline: Software Engineer · AI Enthusiast · Lifelong Learner
 location: Atlanta, GA
 email: charliefaber@gmail.com
@@ -11,24 +11,40 @@ github: charliefaber
 resume_pdf: /resume.pdf
 
 summary: >-
-  I'm a Lead Software Engineer at The Knot Worldwide, where I work on simplifying
-  wedding planning for couples around the world. My background combines a Bachelor's
+  I'm a Principal Software Engineer at The Knot Worldwide, where I build the Salesforce
+  systems behind how wedding vendors buy, pay for, and manage their subscriptions, from
+  quoting and checkout to billing, renewals, and cancellation. My background combines a Bachelor's
   in Computer Science, nine Salesforce certifications, and graduate study at Georgia
   Tech focused on Artificial Intelligence. I want to apply AI and other emerging
   technologies to build intelligent systems that make a positive global impact.
 
 experience:
+  - role: Principal Software Engineer
+    company: The Knot Worldwide
+    location: Atlanta, GA
+    start: 2025-04-01
+    end: Present
+    highlights:
+      - Own the architecture of the Salesforce ↔ NetSuite ERP integration, including async and batch contract and subscription sync, fallout processing, and automated retries; resolved ~75 sync defects.
+      - Own vendor identity and provisioning with WeddingPro, including SAML Just-in-Time SSO, the Freemium provisioning endpoint with consent flags for Data Cloud, and a no-purge process for moving business profiles between accounts.
+      - Lead platform security and access design by migrating integrations from SOAP login to OAuth and Connected Apps, enforcing HTTPOnly, and introducing least-privilege admin and read-only AI-debugging profiles.
+      - Designed the CPQ discount guardrails, tiered approval matrix, and Deal Desk rules that block bad-debt risk at the point of quoting.
+      - Architected contract compliance, including versioned Terms of Purchase on every contract, the February 2026 Terms of Purchase rollout, US sales tax and quote checkbox disclosures, and Vertex tax-exemption certificates.
+      - Extended Click-to-Cancel with retention offers and guardrails, plus buyer's-remorse cancellation automation (including Colorado's 72-hour window).
+      - Run release engineering and platform health, managing 43+ production releases with Copado governance and resolving 541 production defects since 2021, 159 of them Blocker or Critical.
+
   - role: Lead Software Engineer
     company: The Knot Worldwide
     location: Atlanta, GA
     start: 2021-11-01
-    end: Present
+    end: 2025-04-01
     highlights:
-      - Led the implementation of a Quote-to-Cash system, streamlining the end-to-end sales lifecycle by integrating Sales, Financial, and Fulfillment systems including Salesforce, Stripe, NetSuite, and proprietary applications.
-      - Spearheaded a customer self-service portal that lets users pay bills, access contracts and invoices, and update account information without manual intervention.
+      - Led the implementation of a Quote-to-Cash system on a new Salesforce org, integrating Salesforce CPQ, Stripe, NetSuite, and WeddingPro, and moved support cases from round-robin to Service Cloud Omni-Channel routing.
+      - Built the vendor billing portal on Experience Cloud, where vendors pay invoices, view statements and contracts, and manage payment methods (card, ACH, 3D Secure) without contacting support.
       - Migrated account, contract, and subscription data for 500,000+ customers across Salesforce instances in support of a CPQ implementation.
-      - Moved customer service from round-robin case distribution to Service Cloud Omni-Channel, unlocking performance KPIs and reducing resolution time.
-      - Authored The Knot's Salesforce development standards, increasing quality, consistency, and documentation of custom development across enterprise teams.
+      - Took the program through system integration testing, UAT, and the June–July 2023 production cutover, then resolved 48 Blocker bugs during hypercare.
+      - Built Self Checkout end to end, from an API that creates accounts, business profiles, and opportunities to a Stripe-backed checkout page, launching self-service purchasing for new vendors in December 2024, and launched the Click-to-Cancel cancel wizard.
+      - Authored The Knot's Salesforce development standards and performed 82 peer code and metadata reviews.
 
   - role: Senior Salesforce Developer
     company: Cognizant
@@ -74,23 +90,37 @@ skills:
         CPQ,
         Billing,
         Advanced Approvals,
-        Service Cloud,
+        Service Cloud & Omni-Channel,
+        Experience Cloud,
         Field Service Lightning,
       ]
-  - group: Integration & Data
+  - group: Integration & Identity
     items:
       [
         Quote-to-Cash,
-        Stripe,
         NetSuite,
+        Stripe (ACH, 3D Secure),
+        REST & SOAP APIs,
+        SAML SSO & JIT provisioning,
+        OAuth / Connected Apps,
+        Vertex,
+      ]
+  - group: Data & Platform
+    items:
+      [
         Large-scale data migration,
         Data modeling,
+        Data Cloud,
+        Integrate.io,
+        Copado,
+        OwnBackup,
       ]
   - group: Engineering
     items:
       [
         JavaScript,
-        Chart.js,
+        Release management,
+        Code review,
         Unit testing,
         Development standards,
         Technical leadership,

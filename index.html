@@ -99,8 +99,7 @@ layout: null
               <h3 class="job__role">{{ job.role }}</h3>
               <p class="job__meta">{{ job.company }} · {{ job.location }}</p>
               <p class="job__dates">
-                <time datetime="{{ job.start | date: '%Y-%m' }}">{{ job.start | date: "%b %Y" }}</time> –
-                {% if job.end == "Present" %}Present{% else %}<time datetime="{{ job.end | date: '%Y-%m' }}">{{ job.end | date: "%b %Y" }}</time>{% endif %}
+                {% include month.html d=job.start %} – {% include month.html d=job.end %}
               </p>
             </div>
             <ul class="job__highlights">
