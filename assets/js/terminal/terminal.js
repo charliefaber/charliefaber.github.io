@@ -6,6 +6,7 @@ const HISTORY_KEY = 'cf:history';
 const HISTORY_MAX = 100;
 
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
 export class AbortedError extends Error {
   constructor() { super('aborted'); this.name = 'AbortedError'; }
@@ -104,10 +105,23 @@ export class Terminal {
 
   /* ---------------- input ---------------- */
 
-  focus() {
+  /**
+   * Focuses the input. Pass `fromTap` when called inside a click/tap handler: mobile browsers only
+   * open the on-screen keyboard when focus moves during a user gesture, so an input that was already
+   * focused programmatically is blurred first to make the keyboard appear.
+   */
+  focus({ fromTap = false } = {}) {
+    const input = this.dom.input;
+    if (fromTap && document.activeElement === input) input.blur();
     // preventScroll: don't yank the page when the user clicks into the output
-    this.dom.input.focus({ preventScroll: true });
+    input.focus({ preventScroll: true });
     this.renderCaret();
+  }
+
+  /** Programmatic focus (after a command, on load). Skipped on touch devices unless the keyboard is already up. */
+  autoFocus() {
+    if (isTouch() && document.activeElement !== this.dom.input) return;
+    this.focus();
   }
 
   get value() { return this.dom.input.value; }
@@ -133,13 +147,22 @@ export class Terminal {
     const caret = () => requestAnimationFrame(() => this.renderCaret());
 
     input.addEventListener('keydown', (e) => this.onKeyDown(e));
-    input.addEventListener('input', () => { this.tab = null; caret(); });
+    input.addEventListener('input', () => {
+      if (this.job) input.value = ''; // some mobile keyboards ignore beforeinput cancellation
+      this.tab = null;
+      caret();
+    });
+    // While a command runs, swallow typing without making the input read-only
+    // (read-only would dismiss the mobile keyboard after every command).
+    input.addEventListener('beforeinput', (e) => { if (this.job) e.preventDefault(); });
     for (const ev of ['keyup', 'click', 'focus', 'blur', 'select']) input.addEventListener(ev, caret);
     document.addEventListener('selectionchange', () => { if (document.activeElement === input) caret(); });
 
     // Click anywhere in the terminal focuses the input — unless the user is selecting text to copy.
-    screen.addEventListener('mouseup', () => {
-      if (!String(getSelection())) this.focus();
+    // `click` (not mouseup) so mobile browsers treat it as a user gesture and open the keyboard.
+    screen.addEventListener('click', (e) => {
+      if (e.target.closest('a, button')) return;
+      if (!String(getSelection())) this.focus({ fromTap: true });
     });
 
     // Clickable commands in output and the quick-command chips.
@@ -290,8 +313,10 @@ export class Terminal {
   /** Types a command visibly (like a human), then runs it. Used by clickable output. */
   async typeAndRun(command) {
     if (this.job) return;
-    this.focus();
-    if (!reducedMotion()) {
+    this.autoFocus();
+    // On touch devices run instantly: a typing delay would expire the tap's user activation,
+    // which browsers require for opening tabs (e.g. resume.pdf).
+    if (!reducedMotion() && !isTouch()) {
       this.value = '';
       for (const ch of command) {
         this.value += ch;
@@ -312,7 +337,6 @@ export class Terminal {
     const job = new AbortController();
     this.job = job;
     this.dom.root.classList.add('is-busy');
-    this.dom.input.readOnly = true;
     const before = this.lineCount;
     try {
       await fn(job.signal);
@@ -324,11 +348,10 @@ export class Terminal {
       this.keyWaiters.forEach((w) => w.reject(new AbortedError()));
       this.keyWaiters = [];
       this.dom.root.classList.remove('is-busy');
-      this.dom.input.readOnly = false;
       // cmd.exe leaves a blank line between output and the next prompt.
       if (blankAfter && this.lineCount > before) this.print('');
       this.scrollToBottom();
-      this.focus();
+      this.autoFocus();
     }
   }
 
