@@ -30,7 +30,7 @@ experience:
       - Launched a Click-to-Cancel flow with targeted retention offers that saved more than 1,300 vendor contracts in its first year, while the quarterly save rate more than doubled from 7% to 15%.
       - Designed discount guardrails and Deal Desk rules, and average new-business discount fell from 36% to 31%.
       - Own vendor identity and provisioning across Salesforce and WeddingPro with SAML Just-in-Time SSO and provisioning APIs, and hardened security by moving integrations to OAuth and adding least-privilege profiles.
-      - Run release engineering for the Salesforce platform with Copado, shipping 43+ production releases.
+      - Run Salesforce release engineering, shipping 43+ production releases with Copado and now Gearset.
       - Resolved 541 production defects as Critical and Blocker bugs fell from about 51 a month to 4.
 
   - role: Lead Software Engineer
@@ -111,6 +111,7 @@ skills:
         Data modeling,
         Data Cloud,
         Integrate.io,
+        Gearset,
         Copado,
         OwnBackup,
       ]
