@@ -26,12 +26,13 @@ experience:
     end: Present
     highlights:
       - Own the Salesforce to NetSuite ERP integration that syncs every contract and subscription to finance, adding fallout handling and automated retries that reached zero permanent failures across 15,000+ callouts.
-      - Building Global Self Checkout (GSCO), the successor to the original Self Checkout, which pairs a Revenue Cloud (RLM/RCA) back end with a unified portal so self-service buyers and sales reps sell from one product catalog.
+      - Building Global Self Checkout (GSCO), the successor to CPQ and Quote-to-Cash, which pairs a Revenue Cloud (RLM/RCA) back end with a unified portal so self-service buyers and sales reps sell from one product catalog.
+      - Built The Knot's shared Claude AI repo with skills, documentation, and development standards for the org, and set up secure authentication so Claude develops in our pipeline under strict production guardrails.
       - Launched a Click-to-Cancel flow with targeted retention offers that saved more than 1,300 vendor contracts in its first year, while the quarterly save rate more than doubled from 7% to 15%.
       - Designed discount guardrails and Deal Desk rules, and average new-business discount fell from 36% to 31%.
       - Own vendor identity and provisioning across Salesforce and WeddingPro with SAML Just-in-Time SSO and provisioning APIs, and hardened security by moving integrations to OAuth and adding least-privilege profiles.
-      - Met legal deadlines for sales-tax disclosures, Terms of Purchase versioning, and Colorado cancellation rules.
-      - Resolved 541 defects across 43+ releases as Critical and Blocker bugs fell from about 51 a month to 4.
+      - Run Salesforce release engineering, shipping 43+ production releases with Copado and now Gearset.
+      - Resolved 541 production defects as Critical and Blocker bugs fell from about 51 a month to 4.
 
   - role: Lead Software Engineer
     company: The Knot Worldwide
@@ -111,6 +112,7 @@ skills:
         Data modeling,
         Data Cloud,
         Integrate.io,
+        Gearset,
         Copado,
         OwnBackup,
       ]
