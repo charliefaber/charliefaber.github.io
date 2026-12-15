@@ -1,12 +1,13 @@
 // The command interpreter: a cmd.exe look-alike for C:\Faber, with Unix names as aliases.
 import { el, sleep, store, reducedMotion, AbortedError } from './terminal.js';
-import { buildFileSystem, formatPath, parseDay, isYear, fmtMonth } from './fs.js';
+import { buildFileSystem, formatPath, parseDay, isYear, fmtMonth, FsError, MSG, within, makeFile } from './fs.js';
 import * as fx from './effects.js';
 
 const NOT_RECOGNIZED = (name) => `'${name}' is not recognized as an internal or external command,\noperable program or batch file.`;
 const NO_FILE = 'The system cannot find the file specified.';
 const NO_PATH = 'The system cannot find the path specified.';
 const DENIED = 'Access is denied.';
+const SYNTAX = 'The syntax of the command is incorrect.';
 const SERIAL = 'C0DE-F4BE';
 
 // cmd.exe "color" palette (Campbell), with a brighter phosphor green for A.
@@ -47,7 +48,7 @@ function splitOutsideQuotes(str, sepRe) {
   for (let i = 0; i < str.length; i++) {
     const ch = str[i];
     if (ch === '"') quoted = !quoted;
-    if (!quoted) {
+    if (!quoted && !(ch === '&' && str[i - 1] === '>')) {
       const m = str.slice(i).match(sepRe);
       if (m) { parts.push({ text: cur, op: m[0].trim() }); cur = ''; i += m[0].length - 1; continue; }
     }
@@ -57,9 +58,46 @@ function splitOutsideQuotes(str, sepRe) {
   return parts;
 }
 
+/**
+ * Pulls `> file`, `>> file`, `2>nul` and `2>&1` out of a command, outside quotes.
+ * Returns { text, target, append, errNull }; target is null without a redirect, '' when one has no
+ * file name. errNull is set by 2>nul (hide error messages); other stream-2 redirects are ignored.
+ */
+export function splitRedirect(str) {
+  let text = '';
+  let target = null;
+  let append = false;
+  let errNull = false;
+  let quoted = false;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '"') quoted = !quoted;
+    if (quoted || ch !== '>') { text += ch; continue; }
+    const fd = /(^|\s)([12])$/.exec(text)?.[2] ?? '1';
+    if (/(^|\s)[12]$/.test(text)) text = text.slice(0, -1);
+    const app = str[i + 1] === '>';
+    i += app ? 2 : 1;
+    if (str[i] === '&') { i += 1; continue; } // 2>&1: the number goes too
+    while (str[i] === ' ') i++;
+    let name = '';
+    if (str[i] === '"') {
+      const end = str.indexOf('"', i + 1);
+      name = str.slice(i + 1, end < 0 ? undefined : end);
+      i = end < 0 ? str.length : end;
+    } else {
+      while (i < str.length && !/[\s<>|&]/.test(str[i])) name += str[i++];
+      i--;
+    }
+    if (fd === '2') { errNull ||= /^nul$/i.test(name); continue; }
+    target = name;
+    append = app;
+  }
+  return { text, target, append, errNull };
+}
+
 export function createShell({ term, data, actions }) {
   const r = data.resume;
-  const fs = buildFileSystem(data);
+  const fs = buildFileSystem(data, { storage: store });
   const bootTime = new Date();
   const state = {
     cwd: [...fs.home],
@@ -74,6 +112,7 @@ export function createShell({ term, data, actions }) {
     },
     colors: store.get('cf:colors', DEFAULT_COLORS),
     crt: store.get('cf:crt', true),
+    hinted: false, // explained once that resume files are read-only
   };
 
   const cwdPath = () => formatPath(state.cwd);
@@ -117,11 +156,17 @@ export function createShell({ term, data, actions }) {
     link: (...a) => term.link(...a),
     interactive: true,
   };
-  function captureIO() {
+  // Error messages, which cmd.exe writes to stderr: they stay on screen when output is redirected or piped.
+  const STDERR = /^(The system cannot find|Access is denied|The syntax of the command|The filename, directory name|A duplicate file name|There is not enough space|The process cannot access|The directory (is not empty|name is invalid)|Could Not Find|File Not Found|File not found|'.*' is not recognized|FINDSTR: |A subdirectory or file|The file cannot be copied|Cannot (perform|move)|Invalid number of parameters|rm: |\(Resume files are read-only)/;
+  const isErr = (c) => typeof c === 'string' && STDERR.test(c);
+
+  function captureIO(stderr = null) {
     const lines = [];
     return {
       lines,
-      print: (c = '') => { lines.push(...(typeof c === 'string' ? c : el('span', {}, c).textContent).split('\n')); },
+      print: (c = '', cls) => {
+        if (stderr && isErr(c)) return stderr.print(c, cls);
+        lines.push(...(typeof c === 'string' ? c : el('span', {}, c).textContent).split('\n')); },
       cmd: (label) => label,
       link: (label) => label,
       interactive: false,
@@ -150,7 +195,8 @@ export function createShell({ term, data, actions }) {
     io.print('PORTFOLIO COMMANDS', 'accent');
     for (const c of commands.values()) if (c.group === 'portfolio' && !c.hidden) row(c);
     io.print('');
-    io.print('Unix habits welcome: ls, cat, clear, pwd, man, open, history, neofetch... all work as aliases.', 'dim');
+    io.print('Unix habits welcome: ls, cat, cp, mv, rm, mkdir, touch, grep, pwd, history... all work as aliases.', 'dim');
+    io.print('Redirect output with > and >>, pipe with |, chain with &. Your files stay in this browser.', 'dim');
     io.print('Keys: Tab complete · ↑/↓ history · F3 last command · Esc clear line · Ctrl+C cancel · Ctrl+L clear', 'dim');
   });
 
@@ -227,19 +273,23 @@ export function createShell({ term, data, actions }) {
   });
   alias('ll', 'dir', (args) => args.filter((a) => !a.startsWith('-')));
 
-  def('type', 'Displays the contents of a text file or files.', 'TYPE [drive:][path]filename', (args, { io }) => {
-    if (!args.length) return io.print('The syntax of the command is incorrect.');
-    for (const name of args.filter((a) => !a.startsWith('-'))) {
-      const res = fs.resolve(state.cwd, name);
-      if (!res?.node) { io.print(NO_FILE); continue; }
-      if (res.node.type === 'dir' || res.locked) { io.print(DENIED); continue; }
-      if (args.length > 1) io.print(`\n${name}\n\n`);
-      if (res.node.binary) {
-        io.print('%PDF-1.7\n%âãÏÓ\n1 0 obj <</Type /Catalog /Pages 2 0 R>> ÿØÿà\u0000JFIF ... [binary data]', 'dim');
-        io.print(['Tip: run ', io.cmd(`start ${res.node.name}`), ' to open it.']);
-        continue;
+  def('type', 'Displays the contents of a text file or files.', 'TYPE [drive:][path]filename\n\nWildcards work: TYPE *.txt', (args, { io }) => {
+    if (!args.length) return io.print(SYNTAX);
+    const names = args.filter((a) => !a.startsWith('-'));
+    for (const name of names) {
+      if (/^nul$/i.test(name)) continue; // TYPE NUL > file makes an empty file
+      const list = /[*?]/.test(name) ? fs.glob(state.cwd, name).filter((m) => m.node.type === 'file') : [fs.resolve(state.cwd, name)];
+      if (!list[0]?.node) { io.print(NO_FILE); continue; }
+      for (const res of list) {
+        if (res.node.type === 'dir' || res.locked) { io.print(DENIED); continue; }
+        if (names.length > 1 || list.length > 1) io.print(`\n${list.length > 1 ? res.node.name : name}\n\n`);
+        if (res.node.binary) {
+          io.print('%PDF-1.7\n%âãÏÓ\n1 0 obj <</Type /Catalog /Pages 2 0 R>> ÿØÿà\u0000JFIF ... [binary data]', 'dim');
+          io.print(['Tip: run ', io.cmd(`start ${res.node.name}`), ' to open it.']);
+          continue;
+        }
+        io.print(res.node.content);
       }
-      io.print(res.node.content);
     }
   }, { aliases: ['more'] });
   alias('cat', 'type');
@@ -472,28 +522,262 @@ export function createShell({ term, data, actions }) {
   alias('restart', 'shutdown', () => ['/r']);
   alias('poweroff', 'shutdown', () => ['/s']);
 
-  // Write operations — the résumé is read-only.
-  for (const name of ['del', 'erase', 'md', 'mkdir', 'rd', 'rmdir', 'copy', 'xcopy', 'move', 'ren', 'rename', 'attrib']) {
-    def(name, 'Read-only file system.', `${name.toUpperCase()} [...]`, (args, ctx) => (isNuke(name, args) ? nuke(ctx) : ctx.io.print(DENIED)), { hidden: true });
+  /* ---------- writing: resume files are read-only; what a visitor makes is theirs ---------- */
+
+  const flagsOf = (args) => args.filter((a) => a.startsWith('/')).map((a) => a.toLowerCase());
+  const namesOf = (args) => args.filter((a) => !a.startsWith('/'));
+  const noDashes = (args) => args.filter((a) => !/^-./.test(a));
+  const busy = (segs) => within(state.cwd, segs); // can't remove or move the folder you're in
+  const isFile = (m) => m.node.type === 'file';
+  const copied = (n, what = 'file(s) copied') => `${lpad(n, 9)} ${what}.`;
+
+  /** Runs a file-system change; prints cmd's message on failure. Returns the result, or false. */
+  function fsTry(io, fn, label = '') {
+    try {
+      return fn() ?? true;
+    } catch (e) {
+      if (!(e instanceof FsError)) throw e;
+      io.print(label ? `${label}\n${e.message}` : e.message);
+      if (e.readOnly && !state.hinted) {
+        state.hinted = true;
+        io.print('(Resume files are read-only. Files and folders you make are yours to change.)', 'dim');
+      }
+      return false;
+    }
   }
-  alias('rm', 'del');
-  alias('touch', 'copy');
-  alias('cp', 'copy');
-  alias('mv', 'move');
+
+  /** Y/N question on screen, even when the command's output is redirected. */
+  async function confirm(question, signal) {
+    const line = term.print(question);
+    const key = await term.waitKey(signal);
+    line.textContent += key.length === 1 ? key.toUpperCase() : '';
+    return key.toLowerCase() === 'y';
+  }
+
+  def('md', 'Creates a directory.', 'MKDIR [drive:]path\nMD [drive:]path\n\nAlso creates any missing folders along the path.', (args, { io }) => {
+    const names = namesOf(args);
+    if (!names.length) return io.print(SYNTAX);
+    names.forEach((n) => fsTry(io, () => fs.mkdir(state.cwd, n)));
+  });
+  alias('mkdir', 'md', noDashes);
+
+  def('rd', 'Removes a directory.', 'RMDIR [/S] [/Q] [drive:]path\nRD [/S] [/Q] [drive:]path\n\n    /S      Removes all directories and files in the specified directory\n            in addition to the directory itself.\n    /Q      Quiet mode, do not ask if ok to remove a directory tree with /S', async (args, ctx) => {
+    const { io, signal } = ctx;
+    if (isNuke('rd', args)) return nuke(ctx);
+    const flags = flagsOf(args);
+    const names = namesOf(args);
+    if (!names.length) return io.print(SYNTAX);
+    for (const name of names) {
+      const res = fs.resolve(state.cwd, name);
+      if (res?.locked || res?.node?.locked) { io.print(DENIED); continue; }
+      if (!res?.node) { io.print(NO_FILE); continue; }
+      if (res.node.type !== 'dir') { io.print('The directory name is invalid.'); continue; }
+      if (busy(res.segs)) { io.print(MSG.BUSY); continue; }
+      if (res.node.children.size && !flags.includes('/s')) { io.print('The directory is not empty.'); continue; }
+      if (flags.includes('/s') && !flags.includes('/q') && !(await confirm(`${name}, Are you sure (Y/N)? `, signal))) continue;
+      fsTry(io, () => fs.remove(res.segs));
+    }
+  });
+  alias('rmdir', 'rd', noDashes);
+
+  def('del', 'Deletes one or more files.', 'DEL [/Q] names\nERASE [/Q] names\n\n  names   Files to delete. Wildcards (* and ?) work; a folder means the files in it.\n  /Q      Quiet mode: no question before deleting everything with *.', async (args, ctx) => {
+    const { io, signal } = ctx;
+    if (isNuke('del', args)) return nuke(ctx);
+    const quiet = flagsOf(args).includes('/q');
+    const names = namesOf(args);
+    if (!names.length) return io.print(SYNTAX);
+    for (const name of names) {
+      const one = fs.resolve(state.cwd, name);
+      if (one?.locked || one?.node?.locked) { io.print(DENIED); continue; }
+      const pattern = one?.node?.type === 'dir' ? `${name.replace(/[\\/]+$/, '')}\\*` : name;
+      const matches = fs.glob(state.cwd, pattern).filter(isFile);
+      const where = formatPath(fs.absolute(state.cwd, pattern));
+      if (!matches.length) { io.print(`Could Not Find ${where}`); continue; }
+      if (/(^|[\\/])\*(\.\*)?$/.test(pattern) && !quiet && !(await confirm(`${where}, Are you sure (Y/N)? `, signal))) continue;
+      for (const m of matches) fsTry(io, () => fs.remove(m.segs), matches.length > 1 ? formatPath(m.segs) : '');
+    }
+  }, { aliases: ['erase'] });
+  // rm: files go through DEL; folders need -r, like Unix.
+  alias('rm', 'del', (args) => {
+    if (isNuke('del', args)) return args;
+    const recursive = /r/i.test(args.filter((a) => /^-./.test(a)).join(''));
+    const names = noDashes(args);
+    if (!names.length) return { line: 'del' };
+    return {
+      line: names.map((n) => {
+        const node = fs.resolve(state.cwd, n)?.node;
+        if (node?.type === 'dir') return recursive ? `rd /s /q ${quote(n)}` : `echo rm: cannot remove '${n}': Is a directory`;
+        return `del /q ${quote(n)}`;
+      }).join(' & '),
+    };
+  });
+
+  def('copy', 'Copies one or more files to another location.', 'COPY [/Y] source [destination]\n\n  source       File(s) to copy. Wildcards work. NUL makes an empty file.\n  destination  A folder, or a name for the new file. Default: the current folder.\n  /Y           Overwrite without asking.\n\nCOPY /B file +,,   updates a file\'s timestamp (what touch does).', async (args, ctx) => {
+    const { io, signal } = ctx;
+    const flags = flagsOf(args);
+    const overwrite = flags.includes('/y');
+    const silent = flags.includes('/silent'); // used by touch
+    const [src, dest] = namesOf(args);
+    if (!src) return io.print(SYNTAX);
+
+    if (dest === '+,,') {
+      const res = fs.resolve(state.cwd, src);
+      if (!res?.node || res.node.type !== 'file') return io.print(NO_FILE);
+      if (fsTry(io, () => fs.touch(res.segs)) && !silent) io.print(copied(1));
+      return;
+    }
+
+    let sources;
+    if (/^nul$/i.test(src)) {
+      if (!dest) return io.print(SYNTAX);
+      sources = [{ node: makeFile('nul', '') }];
+    } else {
+      const res = fs.resolve(state.cwd, src);
+      sources = fs.glob(state.cwd, res?.node?.type === 'dir' ? `${src.replace(/[\\/]+$/, '')}\\*` : src).filter(isFile);
+      if (!sources.length) return io.print(NO_FILE);
+    }
+
+    const d = dest ? fs.resolve(state.cwd, dest) : { segs: [...state.cwd], node: fs.get(state.cwd) };
+    if (d?.locked || d?.node?.locked) return io.print(DENIED);
+    let count = 0;
+    if (d?.node?.type === 'dir') {
+      // Into a folder, each under its own name.
+      for (const s of sources) {
+        const existing = d.node.children.get(s.node.name.toLowerCase());
+        if (existing === s.node) { io.print('The file cannot be copied onto itself.'); continue; }
+        if (existing?.type === 'file' && !overwrite && !(await confirm(`Overwrite ${formatPath([...d.segs, existing.name])}? (Yes/No): `, signal))) continue;
+        if (fsTry(io, () => fs.add(d.segs, fs.clone(s.node), { replace: true }))) count++;
+      }
+    } else {
+      // One new file; several sources are joined, like COPY a+b c.
+      if (d?.node && sources.some((s) => s.node === d.node)) return io.print('The file cannot be copied onto itself.');
+      if (d?.node && !overwrite && !(await confirm(`Overwrite ${formatPath(d.segs)}? (Yes/No): `, signal))) return io.print(copied(0));
+      const only = sources.length === 1 ? sources[0].node : null;
+      const content = sources.map((s) => s.node.content).join('\n');
+      if (fsTry(io, () => fs.writeFile(state.cwd, dest, content, { props: only?.binary ? only : null }))) count = 1;
+    }
+    if (!silent) io.print(copied(count));
+  });
+  // touch: an empty file, or a newer timestamp on one that exists.
+  alias('touch', 'copy', (args) => {
+    const names = noDashes(args);
+    if (!names.length) return { line: 'copy' };
+    return { line: names.map((n) => (fs.resolve(state.cwd, n)?.node ? `copy /silent /b ${quote(n)} +,,` : `copy /silent nul ${quote(n)}`)).join(' & ') };
+  });
+
+  def('xcopy', 'Copies files and whole folders.', 'XCOPY source [destination] [/S] [/E] [/Y]\n\n  source       A file, or a folder to copy with everything in it.\n  destination  An existing folder to copy into, or a new name.\n  /S /E        Includes subfolders (otherwise only the folder\'s own files).\n  /Y           Overwrite without asking.', async (args, ctx) => {
+    const { io, signal } = ctx;
+    const flags = flagsOf(args);
+    const [src, dest] = namesOf(args);
+    if (!src) return io.print('Invalid number of parameters');
+    const res = fs.resolve(state.cwd, src);
+    if (!res?.node || res.locked || res.node.locked) return io.print(`File not found - ${src}`);
+    if (res.node.type === 'file') return run(`copy${flags.includes('/y') ? ' /y' : ''} ${quote(src)}${dest ? ` ${quote(dest)}` : ''}`, ctx);
+
+    let dirSegs;
+    let name;
+    const d = dest ? fs.resolve(state.cwd, dest) : null;
+    if (d?.locked || d?.node?.locked) return io.print(DENIED);
+    if (!dest || d?.node?.type === 'dir') { dirSegs = d?.segs ?? [...state.cwd]; name = res.node.name; } else {
+      const t = fsTry(io, () => fs.target(state.cwd, dest));
+      if (!t) return;
+      ({ dirSegs, name } = t);
+    }
+    if (within([...dirSegs, name], res.segs)) return io.print('Cannot perform a cyclic copy');
+    const existing = fs.get([...dirSegs, name]);
+    if (existing && !flags.includes('/y') && !(await confirm(`Overwrite ${formatPath([...dirSegs, existing.name])}? (Yes/No): `, signal))) return io.print(copied(0, 'File(s) copied'));
+    const tree = fs.clone(res.node, { deep: flags.includes('/s') || flags.includes('/e') });
+    tree.name = name;
+    const files = (n) => (n.type === 'file' ? 1 : [...n.children.values()].reduce((s, c) => s + files(c), 0));
+    if (fsTry(io, () => fs.add(dirSegs, tree, { replace: true }))) io.print(`${files(tree)} File(s) copied`);
+  });
+  alias('cp', 'copy', (args) => {
+    const rest = noDashes(args);
+    return /[ra]/i.test(args.filter((a) => /^-./.test(a)).join('')) ? { to: 'xcopy', args: [...rest, '/s', '/y'] } : ['/y', ...rest];
+  });
+
+  def('move', 'Moves or renames files and folders.', 'MOVE [/Y] source destination\n\n  source       A file or folder to move. Wildcards work for files.\n  destination  A folder to move into, or a new name.\n  /Y           Overwrite without asking.', async (args, ctx) => {
+    const { io, signal } = ctx;
+    const overwrite = flagsOf(args).includes('/y');
+    const [src, dest] = namesOf(args);
+    if (!src || !dest) return io.print(SYNTAX);
+    const sources = fs.glob(state.cwd, src);
+    if (!sources.length) return io.print(NO_FILE);
+    const d = fs.resolve(state.cwd, dest);
+    if (d?.locked || d?.node?.locked) return io.print(DENIED);
+    let files = 0;
+    let dirs = 0;
+    for (const s of sources) {
+      if (busy(s.segs)) { io.print(MSG.BUSY); continue; }
+      let dirSegs;
+      let name;
+      if (d?.node?.type === 'dir' && d.node !== s.node) { dirSegs = d.segs; name = s.node.name; } else if (sources.length > 1) {
+        return io.print('Cannot move multiple files to a single file.');
+      } else {
+        const t = fsTry(io, () => fs.target(state.cwd, dest));
+        if (!t) return;
+        ({ dirSegs, name } = t);
+      }
+      const existing = fs.get([...dirSegs, name]);
+      if (existing && existing !== s.node && existing.type === 'file' && !overwrite
+        && !(await confirm(`Overwrite ${formatPath([...dirSegs, existing.name])}? (Yes/No): `, signal))) continue;
+      if (fsTry(io, () => fs.move(s.segs, dirSegs, name, { replace: true }))) { if (s.node.type === 'dir') dirs++; else files++; }
+    }
+    if (files || !dirs) io.print(copied(files, 'file(s) moved'));
+    if (dirs) io.print(copied(dirs, 'dir(s) moved'));
+  });
+  alias('mv', 'move', (args) => ['/y', ...noDashes(args)]);
+
+  def('ren', 'Renames a file or folder.', 'RENAME [drive:][path]name newname\nREN [drive:][path]name newname\n\nThe new name cannot include a path; use MOVE for that.', (args, { io }) => {
+    const [src, name] = namesOf(args);
+    if (!src || !name || /[\\/]/.test(name)) return io.print(SYNTAX);
+    const res = fs.resolve(state.cwd, src);
+    if (!res?.node || res.locked) return io.print(NO_FILE);
+    if (busy(res.segs)) return io.print(MSG.BUSY);
+    const parent = res.segs.slice(0, -1);
+    const existing = fs.get([...parent, name]);
+    if (existing && existing !== res.node) return io.print(MSG.DUPLICATE);
+    fsTry(io, () => fs.move(res.segs, parent, name));
+  }, { aliases: ['rename'] });
+
+  def('attrib', 'Displays or changes file attributes.', 'ATTRIB [+R | -R] [+H | -H] [path]\n\n  R   Read-only. Resume files are always read-only (and S, system).\n  H   Hidden: DIR skips it, DIR /A shows it.', (args, { io }) => {
+    const changes = args.filter((a) => /^[+-][rh]$/i.test(a));
+    const names = args.filter((a) => !/^[+-][rh]$/i.test(a) && !a.startsWith('/'));
+    const matches = fs.glob(state.cwd, names[0] ?? '*', { hidden: true }).filter((m) => names[0] || isFile(m));
+    if (!matches.length) return io.print(`File not found - ${names[0] ?? formatPath([...state.cwd, '*'])}`);
+    for (const m of matches) {
+      if (changes.length) { fsTry(io, () => fs.setAttrs(m.segs, changes)); continue; }
+      const n = m.node;
+      io.print(`${n.system ? ' ' : 'A'}    ${n.system ? 'S' : ' '}${n.hidden ? 'H' : ' '}${n.system || n.readonly ? 'R' : ' '}       ${formatPath(m.segs)}`);
+    }
+  });
+
+  def('findstr', 'Searches for text in files.', 'FINDSTR [/V] [/N] string [files...]\n\n  /V  Prints only lines that do NOT contain the string.\n  /N  Prints the line number before each line.\n\nAlways case-insensitive. Also works after a pipe:  dir | findstr txt', (args, { io }) => {
+    const flags = flagsOf(args);
+    const [pattern, ...files] = namesOf(args);
+    if (!pattern || !files.length) return io.print('FINDSTR: Bad command line');
+    const targets = files.flatMap((n) => fs.glob(state.cwd, n).filter(isFile));
+    if (!targets.length) return io.print(`FINDSTR: Cannot open ${files[0]}`);
+    const p = pattern.toLowerCase();
+    for (const m of targets) {
+      String(m.node.content ?? '').split('\n').forEach((l, i) => {
+        if (l.toLowerCase().includes(p) === flags.includes('/v')) return;
+        io.print(`${targets.length > 1 ? `${m.node.name}:` : ''}${flags.includes('/n') ? `${i + 1}:` : ''}${l}`);
+      });
+    }
+  }, { aliases: ['find'] });
+  alias('grep', 'findstr', (args) => args.map((a) => ({ '-v': '/v', '-n': '/n', '-i': '/i' }[a] ?? a)));
 
   def('format', 'Formats a disk.', 'FORMAT volume', async (args, ctx) => {
     const { io, signal } = ctx;
     io.print(`\nWARNING, ALL DATA ON NON-REMOVABLE DISK\nDRIVE ${(args[0] || 'C:').toUpperCase()} WILL BE LOST!`);
-    const line = io.print('Proceed with Format (Y/N)? ');
-    const key = await term.waitKey(signal);
-    line.textContent += key.length === 1 ? key.toUpperCase() : '';
-    if (key.toLowerCase() === 'y') return nuke(ctx);
+    if (await confirm('Proceed with Format (Y/N)? ', signal)) return nuke(ctx);
     io.print('Format cancelled. Good call.');
   }, { hidden: true });
 
   // --- Portfolio shortcuts ---
   def('about', 'Who is Charlie?', 'ABOUT', (a, ctx) => run('type C:\\Faber\\about.txt', ctx), { group: 'portfolio' });
-  def('resume', 'Opens the PDF résumé.', 'RESUME', (a, ctx) => run('start resume', ctx), { group: 'portfolio', aliases: ['cv'] });
+  def('resume', 'Opens the PDF resume.', 'RESUME', (a, ctx) => run('start resume', ctx), { group: 'portfolio', aliases: ['cv'] });
   def('experience', 'Shows professional experience.', 'EXPERIENCE', (a, ctx) => run('type C:\\Faber\\resume\\experience.txt', ctx), { group: 'portfolio' });
   def('contact', 'Shows how to reach me.', 'CONTACT', (a, ctx) => run('type C:\\Faber\\contact.txt', ctx), { group: 'portfolio' });
   def('email', 'Composes an email to Charlie.', 'EMAIL', (a, ctx) => run('start email', ctx), { group: 'portfolio', aliases: ['mail'] });
@@ -532,7 +816,7 @@ export function createShell({ term, data, actions }) {
       });
       return;
     }
-    io.print("usage: git [status | log]\n(This is a résumé, not a repo. But it's version-controlled anyway.)");
+    io.print("usage: git [status | log]\n(This is a resume, not a repo. But it's version-controlled anyway.)");
   }, { hidden: true });
 
   const EGGS = {
@@ -542,7 +826,7 @@ export function createShell({ term, data, actions }) {
     vim: "'vim' is not recognized... which is probably for the best — nobody ever gets out.",
     vi: "'vi' is not recognized... which is probably for the best — nobody ever gets out.",
     emacs: "'emacs' is not recognized. Try 'type' — it's a great operating system, lacking only a decent editor.",
-    nano: "'nano' is not recognized. The résumé is read-only anyway.",
+    nano: "'nano' is not recognized. Try: echo some text > notes.txt (and >> to add a line).",
     hello: "Hi there! Type 'help' to see what I can do.", hi: "Hi there! Type 'help' to see what I can do.",
     xyzzy: 'Nothing happens.',
     hire: "Excellent decision. Run 'email' and let's talk.",
@@ -560,9 +844,13 @@ export function createShell({ term, data, actions }) {
     const walk = (node, segs) => node.children.forEach((c) => (c.type === 'dir' ? walk(c, [...segs, c.name]) : all.push(formatPath([...segs, c.name]))));
     walk(fs.get(fs.home), fs.home);
     for (const p of all) { io.print(`Deleted file - ${p}`, 'err'); await sleep(reducedMotion() ? 0 : 110, signal); }
+    const own = fs.wipe(); // the visitor's own files really do go
+    if (!fs.get(state.cwd)) state.cwd = [...fs.home];
     await sleep(500, signal);
     io.print('');
-    io.print("Just kidding. The résumé is read-only — and backed up in git. Nice try, though.", 'accent');
+    io.print(own
+      ? "Just kidding about the resume: it's read-only, and backed up in git. Your own files, though... those really are gone."
+      : "Just kidding. The resume is read-only — and backed up in git. Nice try, though.", 'accent');
   }
 
   /* ---------- dispatch ---------- */
@@ -589,9 +877,15 @@ export function createShell({ term, data, actions }) {
     if (name.startsWith('echo.') || name === 'echo.') return ctx.io.print(line.slice(5));
 
     const a = aliases.get(name);
-    const command = commands.get(a ? a.to : name);
+    let command = commands.get(a ? a.to : name);
     let finalArgs = args;
-    if (a?.map) { finalArgs = a.map(args); rest = finalArgs.join(' '); }
+    if (a?.map) {
+      // A map returns new args, { to, args } for another command, or { line } to run instead.
+      const m = a.map(args);
+      if (m?.line != null) return run(m.line, ctx);
+      if (m?.to) { command = commands.get(m.to); finalArgs = m.args; } else finalArgs = m;
+      rest = finalArgs.join(' ');
+    }
 
     if (command) {
       if (finalArgs[0] === '/?') return showHelp(command.name, ctx.io);
@@ -620,11 +914,22 @@ export function createShell({ term, data, actions }) {
   FILTERS.find = FILTERS.findstr;
   FILTERS.grep = (lines, args) => FILTERS.findstr(lines, args.map((a) => (a === '-v' ? '/v' : a === '-i' ? '/i' : a)));
 
+  /** One command (with its pipes), its output optionally redirected into a file. */
   async function runPipeline(text, ctx) {
-    if (/(^|[^>])>{1,2}\s*\S/.test(text.replace(/"[^"]*"/g, ''))) return ctx.io.print(DENIED); // redirection writes
+    const { text: line, target, append, errNull } = splitRedirect(text);
+    const io = errNull ? { ...ctx.io, print: (c, cls) => (isErr(c) ? undefined : ctx.io.print(c, cls)) } : ctx.io;
+    if (target === '') return io.print(SYNTAX);
+    if (target === null) return runStages(line, { ...ctx, io });
+    const cap = captureIO(io);
+    await runStages(line, { ...ctx, io: cap });
+    if (/^nul$/i.test(target)) return;
+    fsTry(ctx.io, () => fs.writeFile(state.cwd, target, cap.lines.join('\n'), { append }));
+  }
+
+  async function runStages(text, ctx) {
     const stages = splitOutsideQuotes(text, /^\|(?!\|)/).map((p) => p.text);
     if (stages.length === 1) return runSimple(text, ctx);
-    const cap = captureIO();
+    const cap = captureIO(ctx.io); // errors skip the pipe, like stderr
     await runSimple(stages[0], { ...ctx, io: cap });
     let lines = cap.lines;
     for (const stage of stages.slice(1)) {
@@ -658,7 +963,7 @@ export function createShell({ term, data, actions }) {
     const cmdName = tokenize(head)[0]?.toLowerCase();
     if (['theme'].includes(cmdName)) return Object.keys(THEMES).filter((t) => t.startsWith(token.toLowerCase()));
     if (['help', 'man'].includes(cmdName)) return [...commands.keys()].filter((n) => n.startsWith(token.toLowerCase()));
-    return fs.completions(state.cwd, token, { dirsOnly: ['cd', 'chdir', 'tree'].includes(cmdName) });
+    return fs.completions(state.cwd, token, { dirsOnly: ['cd', 'chdir', 'tree', 'rd', 'rmdir'].includes(cmdName) });
   }
 
   /* ---------- startup ---------- */
