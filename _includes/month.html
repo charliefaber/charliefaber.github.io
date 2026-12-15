@@ -1,4 +1,4 @@
-{%- comment -%} Formats a résumé date: "Present", a bare year ("2023"), or a full date (→ "Nov 2021"). {%- endcomment -%}
+{%- comment -%} Formats a resume date: "Present", a bare year ("2023"), or a full date (→ "Nov 2021"). {%- endcomment -%}
 {%- assign s = include.d | append: "" -%}
 {%- if s == "Present" -%}Present
 {%- elsif s.size == 4 -%}<time datetime="{{ s }}">{{ s }}</time>
