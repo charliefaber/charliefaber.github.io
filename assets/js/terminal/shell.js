@@ -1,6 +1,6 @@
 // The command interpreter: a cmd.exe look-alike for C:\Faber, with Unix names as aliases.
 import { el, sleep, store, reducedMotion, AbortedError } from './terminal.js';
-import { buildFileSystem, formatPath, parseDay } from './fs.js';
+import { buildFileSystem, formatPath, parseDay, isYear, fmtMonth } from './fs.js';
 import * as fx from './effects.js';
 
 const NOT_RECOGNIZED = (name) => `'${name}' is not recognized as an internal or external command,\noperable program or batch file.`;
@@ -526,7 +526,9 @@ export function createShell({ term, data, actions }) {
       [...r.experience].forEach((j, i) => {
         const hash = [...`${j.company}${j.start}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).padStart(7, '0').slice(0, 7);
         io.print([el('span', { className: 'accent' }, `commit ${hash}${i === 0 ? ' (HEAD -> main)' : ''}`)]);
-        io.print(`Author: ${r.name} <${r.email}>\nDate:   ${parseDay(j.start).toDateString()}\n\n    feat: join ${j.company} as ${j.role}\n`);
+        const promoted = r.experience[i + 1]?.company === j.company;
+        const when = isYear(j.start) ? fmtMonth(j.start) : parseDay(j.start).toDateString();
+        io.print(`Author: ${r.name} <${r.email}>\nDate:   ${when}\n\n    feat: ${promoted ? `promote to ${j.role}` : `join ${j.company} as ${j.role}`}\n`);
       });
       return;
     }

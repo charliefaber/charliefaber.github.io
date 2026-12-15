@@ -12,10 +12,14 @@ function file(name, content, extra = {}) {
   return { type: 'file', name, content, size: extra.size ?? enc.encode(content).length, mtime: extra.mtime ?? new Date(), ...extra };
 }
 
-/** Parses '2021-11-01' (or a full ISO timestamp) as a local calendar day. */
-export const parseDay = (v) => new Date(`${String(v).slice(0, 10)}T12:00:00`);
+/** A bare year like "2023" (month unknown). */
+export const isYear = (v) => /^\d{4}$/.test(String(v));
 
-const fmtMonth = (v) => (v === 'Present' ? 'Present'
+/** Parses '2021-11-01', a full ISO timestamp, or a bare year (→ Jan 1) as a local calendar day. */
+export const parseDay = (v) => new Date(`${isYear(v) ? `${v}-01-01` : String(v).slice(0, 10)}T12:00:00`);
+
+/** "Present", "2023", or "Nov 2021". */
+export const fmtMonth = (v) => (v === 'Present' || isYear(v) ? String(v)
   : parseDay(v).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }));
 
 const underline = (s, ch = '=') => `${s}\n${ch.repeat(s.length)}`;
