@@ -1,4 +1,5 @@
-// Visual effects: boot sequence, matrix rain, CRT power-off. All respect prefers-reduced-motion.
+// Visual effects: boot sequence, matrix rain, blue screen, screensaver, CRT power-off.
+// The animated ones respect prefers-reduced-motion.
 import { sleep, reducedMotion, AbortedError } from './terminal.js';
 
 export const VERSION = '2.0.2612';
@@ -77,6 +78,106 @@ export async function matrix(term, signal) {
     cancelAnimationFrame(raf);
     removeEventListener('resize', resize);
     canvas.remove();
+  }
+}
+
+/** A full-screen overlay (canvas or element) that stays until a key, tap or `until` resolves. */
+async function overlay(term, signal, node, { until = null } = {}) {
+  node.setAttribute('aria-hidden', 'true');
+  term.dom.root.append(node);
+  try {
+    await (until ? Promise.race([term.waitKey(signal), until]) : term.waitKey(signal));
+  } finally {
+    node.remove();
+  }
+}
+
+/** The blue screen of death (Konami code). Resolves on any key. */
+export async function bsod(term, signal, { certs = 0 } = {}) {
+  const text = [
+    '',
+    'A problem has been detected and Faber OS has been shut down to prevent damage',
+    'to your hiring pipeline.',
+    '',
+    'CHARLIE_IS_AVAILABLE_FOR_HIRE',
+    '',
+    "If this is the first time you've seen this Stop error screen, email Charlie.",
+    'If this screen appears again, follow these steps:',
+    '',
+    `Check to make sure any new engineer is properly qualified. ${certs} Salesforce`,
+    'certifications should be enough. If problems continue, schedule an interview',
+    'and disable any recruiting process that takes longer than three rounds.',
+    '',
+    'Technical information:',
+    '',
+    '*** STOP: 0x0000C0DE (0xFABE2017, 0x00000009, 0x0000CAFE, 0x00000000)',
+    '',
+    '***  FABER.SYS - Address FABE2017 base at FABE0000, DateStamp 5a1c0de5',
+    '',
+    '',
+    'Press any key to restart_',
+  ].join('\n');
+  const screen = document.createElement('pre');
+  screen.className = 'term__bsod';
+  screen.textContent = text;
+  await overlay(term, signal, screen);
+}
+
+/** Idle screensaver: the prompt bounces around the screen until a key, tap or mouse move. */
+export async function screensaver(term, signal) {
+  const root = term.dom.root;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'term__matrix';
+  const ctx = canvas.getContext('2d');
+  const colors = ['#33ff66', '#61d6d6', '#f9f1a5', '#e74856', '#b4009e', '#3b78ff', '#ffb000', '#f2f2f2'];
+  const label = 'C:\\Faber>';
+  const font = 'bold 40px "Share Tech Mono", Consolas, monospace';
+  let w = 0;
+  let h = 0;
+  const resize = () => { w = canvas.width = root.clientWidth; h = canvas.height = root.clientHeight; };
+  resize();
+  addEventListener('resize', resize);
+  ctx.font = font;
+  const tw = ctx.measureText(label).width;
+  const th = 40;
+  let x = Math.random() * Math.max(1, w - tw);
+  let y = th + Math.random() * Math.max(1, h - th);
+  let dx = 2;
+  let dy = 2;
+  let color = 0;
+
+  // A mouse that moves more than a little wakes it up, like a real screensaver.
+  let start = null;
+  let wake;
+  const woken = new Promise((resolve) => { wake = resolve; });
+  const onMove = (e) => {
+    start ??= [e.clientX, e.clientY];
+    if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 12) wake();
+  };
+  root.addEventListener('pointermove', onMove);
+
+  let raf;
+  const frame = () => {
+    raf = requestAnimationFrame(frame);
+    x += dx;
+    y += dy;
+    let bounced = false;
+    if (x <= 0 || x + tw >= w) { dx = -dx; x = Math.max(0, Math.min(x, w - tw)); bounced = true; }
+    if (y - th <= 0 || y + 8 >= h) { dy = -dy; y = Math.max(th, Math.min(y, h - 8)); bounced = true; }
+    if (bounced) color = (color + 1) % colors.length;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w, h);
+    ctx.font = font;
+    ctx.fillStyle = colors[color];
+    ctx.fillText(label, x, y);
+  };
+  raf = requestAnimationFrame(frame);
+  try {
+    await overlay(term, signal, canvas, { until: woken });
+  } finally {
+    cancelAnimationFrame(raf);
+    removeEventListener('resize', resize);
+    root.removeEventListener('pointermove', onMove);
   }
 }
 
