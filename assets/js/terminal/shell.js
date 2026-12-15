@@ -360,9 +360,12 @@ export function createShell({ term, data, actions }) {
       else if (res.node.type === 'file') return io.print(res.node.content);
       else return run(`cd ${quote(target)}`, { io });
     }
-    io.print(['Opening ', io.link(url.replace(/^mailto:|^https?:\/\//, ''), url), '...']);
-    if (url.startsWith('mailto:')) location.href = url;
-    else window.open(url, '_blank', 'noopener');
+    if (/\.pdf$/i.test(url)) url += '#page=1'; // open PDFs at the top of page 1
+    io.print(['Opening ', io.link(url.replace(/^mailto:|^https?:\/\//, '').replace('#page=1', ''), url), '...']);
+    if (url.startsWith('mailto:')) { location.href = url; return; }
+    const win = window.open(url, '_blank');
+    if (win) win.opener = null;
+    else location.assign(url); // popup blocked (common on mobile): open in this tab instead
   });
   alias('open', 'start');
   alias('xdg-open', 'start');

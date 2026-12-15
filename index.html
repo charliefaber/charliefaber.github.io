@@ -84,7 +84,7 @@ layout: null
         <p class="hero__tagline">{{ r.tagline }}</p>
         <p class="hero__summary">{{ r.summary }}</p>
         <div class="hero__actions">
-          <a class="btn btn--primary" href="{{ r.resume_pdf | relative_url }}" download>Download résumé (PDF)</a>
+          <a class="btn btn--primary" href="{{ r.resume_pdf | relative_url }}#page=1" target="_blank" rel="noopener">View résumé (PDF)</a>
           <a class="btn" href="mailto:{{ r.email }}">Email me</a>
           <a class="btn btn--ghost" href="https://github.com/{{ r.github }}" rel="noopener">GitHub</a>
         </div>

@@ -37,7 +37,7 @@ function setView(view, { remember = true } = {}) {
   if (document.startViewTransition && !reduced()) document.startViewTransition(swap);
   else swap();
 
-  if (view === 'terminal') loadTerminal().then((t) => t.focus());
+  if (view === 'terminal') loadTerminal().then((t) => t.autoFocus());
   else document.querySelector('.site-header .brand')?.focus({ preventScroll: true });
 }
 
@@ -56,4 +56,4 @@ document.addEventListener('keydown', (e) => {
 // Footer link "/?terminal" works without reloading when already on the page.
 document.querySelectorAll('a[href="/?terminal"]').forEach((a) => a.setAttribute('data-action', 'terminal'));
 
-if (html.dataset.view === 'terminal') loadTerminal().then((t) => t.focus());
+if (html.dataset.view === 'terminal') loadTerminal().then((t) => t.autoFocus());
