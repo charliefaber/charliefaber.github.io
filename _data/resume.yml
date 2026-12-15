@@ -1,0 +1,109 @@
+# Single source of truth for the resume.
+# Rendered into the HTML site (index.html) AND the terminal's virtual file system.
+# Edit here only.
+
+name: Charlie Faber
+role: Lead Software Engineer
+tagline: Software Engineer · AI Enthusiast · Lifelong Learner
+location: Atlanta, GA
+email: charliefaber@gmail.com
+github: charliefaber
+resume_pdf: /resume.pdf
+
+summary: >-
+  As a highly motivated Software Engineer, I am currently dedicated to simplifying
+  wedding planning for couples globally at The Knot Worldwide. With a Bachelor's in
+  Computer Science and multiple Salesforce certifications, pursuing a Master's in
+  Computer Science with a focus on Machine Learning excites me. I aim to leverage
+  cutting-edge technologies, explore artificial intelligence, and develop intelligent
+  systems that drive positive global impact.
+
+experience:
+  - role: Lead Software Engineer
+    company: The Knot Worldwide
+    location: Atlanta, GA
+    start: 2021-11-01
+    end: Present
+    highlights:
+      - Led the implementation of a Quote-to-Cash system, streamlining the end-to-end sales lifecycle by integrating Sales, Financial, and Fulfillment systems including Salesforce, Stripe, NetSuite, and proprietary applications.
+      - Spearheaded a customer self-service portal that lets users pay bills, access contracts and invoices, and update account information without manual intervention.
+      - Migrated account, contract, and subscription data for 500,000+ customers across Salesforce instances in support of a CPQ implementation.
+      - Moved customer service from round-robin case distribution to Service Cloud Omni-Channel, unlocking performance KPIs and reducing resolution time.
+      - Authored The Knot's Salesforce development standards, increasing quality, consistency, and documentation of custom development across enterprise teams.
+
+  - role: Senior Salesforce Developer
+    company: Cognizant
+    location: Atlanta, GA
+    start: 2019-11-01
+    end: 2021-11-01
+    highlights:
+      - Coded custom product configuration interfaces, letting end users configure products on an external host with seamless data integration into Salesforce CPQ.
+      - Architected a new rebates data model that processes millions of distributor rebates annually, replacing an error-prone Excel-based approach.
+      - Managed a team of four Salesforce developers on a high-value CPQ project, assigning work to individual strengths and coaching on best practices and design patterns.
+      - Extended Salesforce CPQ, Billing, and Advanced Approvals with Quote Calculator Plugins, Lightning Web Components, Apex Triggers, and Flows.
+      - Built Lightning Web Components for sales data visualization in the CPQ Quote Line Editor, aggregating metrics and graphing them with Chart.js.
+
+  - role: Salesforce Developer
+    company: IBM
+    location: Atlanta, GA
+    start: 2017-11-01
+    end: 2019-11-01
+    highlights:
+      - Led requirements-gathering sessions with clients to deliver products aligned with existing business processes.
+      - Implemented Field Service Lightning and customized the dispatcher console, improving performance tracking for a Fortune 500 company with 6,000+ field employees.
+      - Designed an appointment scheduling application within Salesforce for unified collection and reporting of retail store visit data.
+      - Created readable, well-documented, thoroughly unit-tested applications on the Salesforce platform.
+
+education:
+  - degree: Master of Science in Computer Science
+    focus: Artificial Intelligence
+    school: Georgia Institute of Technology
+    location: Atlanta, GA
+    year: 2026
+  - degree: Bachelor of Science in Computer Science
+    school: Georgia College & State University
+    location: Milledgeville, GA
+    year: "2017"
+
+skills:
+  - group: Salesforce
+    items:
+      [
+        Apex,
+        Lightning Web Components,
+        Flows,
+        CPQ,
+        Billing,
+        Advanced Approvals,
+        Service Cloud,
+        Field Service Lightning,
+      ]
+  - group: Integration & Data
+    items:
+      [
+        Quote-to-Cash,
+        Stripe,
+        NetSuite,
+        Large-scale data migration,
+        Data modeling,
+      ]
+  - group: Engineering
+    items:
+      [
+        JavaScript,
+        Chart.js,
+        Unit testing,
+        Development standards,
+        Technical leadership,
+      ]
+
+certifications:
+  - Salesforce Application Architect
+  - Salesforce Sharing & Visibility Designer
+  - Salesforce Database Management and Architecture Designer
+  - Salesforce Platform Developer II
+  - Salesforce Platform Developer I
+  - Salesforce CPQ Specialist
+  - Salesforce Platform App Builder
+  - Salesforce Administrator
+  - Salesforce Certified Associate
