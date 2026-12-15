@@ -28,8 +28,6 @@ exclude:
   - .idea/
   - .vscode/
   - node_modules/
-  - package.json
-  - package-lock.json
   - tests/
   - Gemfile
   - Gemfile.lock

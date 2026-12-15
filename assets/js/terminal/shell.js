@@ -1,12 +1,9 @@
 // The command interpreter: a cmd.exe look-alike for C:\Faber, with Unix names as aliases.
 import { el, sleep, store, reducedMotion, AbortedError } from './terminal.js';
-import { buildFileSystem, formatPath, parseDay, isYear, fmtMonth, FsError, MSG, within, makeFile, wrap } from './fs.js';
+import { buildFileSystem, formatPath, parseDay, isYear, fmtMonth, FsError, MSG, within, file, wrap } from './fs.js';
 import * as fx from './effects.js';
 
 const NOT_RECOGNIZED = (name) => `'${name}' is not recognized as an internal or external command,\noperable program or batch file.`;
-const NO_FILE = 'The system cannot find the file specified.';
-const NO_PATH = 'The system cannot find the path specified.';
-const DENIED = 'Access is denied.';
 const SYNTAX = 'The syntax of the command is incorrect.';
 const SERIAL = 'C0DE-F4BE';
 
@@ -201,6 +198,7 @@ export function createShell({ term, data, actions }) {
     state.colors = pair;
     store.set('cf:colors', pair);
     applyAppearance();
+    document.dispatchEvent(new Event('cf:colors')); // theme.js tints the site to match
   }
 
   /* ---------- output plumbing (supports `| findstr` capture) ---------- */
@@ -266,8 +264,8 @@ export function createShell({ term, data, actions }) {
     const target = rest.replace(/^\/d\s*/i, '').trim();
     if (!target) return io.print(cwdPath());
     const res = fs.resolve(state.cwd, target);
-    if (res?.locked || res?.node?.locked) return io.print(DENIED);
-    if (!res?.node) return io.print(NO_PATH);
+    if (res?.locked || res?.node?.locked) return io.print(MSG.DENIED);
+    if (!res?.node) return io.print(MSG.NO_PATH);
     if (res.node.type !== 'dir') return io.print('The directory name is invalid.');
     // cmd.exe quietly stays at C:\ when .. would climb higher; we say something.
     const { segs, parts } = fs.parse(state.cwd, target);
@@ -285,7 +283,7 @@ export function createShell({ term, data, actions }) {
     const flags = args.filter((a) => a.startsWith('/')).map((a) => a.toLowerCase());
     const target = args.find((a) => !a.startsWith('/')) ?? '';
     const res = fs.resolve(state.cwd, target);
-    if (res?.locked || res?.node?.locked) return io.print(DENIED);
+    if (res?.locked || res?.node?.locked) return io.print(MSG.DENIED);
     if (!res?.node) return io.print('File Not Found');
     const listing = res.node.type === 'dir' ? res.node : null;
     const segs = listing ? res.segs : res.segs.slice(0, -1);
@@ -343,9 +341,9 @@ export function createShell({ term, data, actions }) {
     for (const name of names) {
       if (/^nul$/i.test(name)) continue; // TYPE NUL > file makes an empty file
       const list = /[*?]/.test(name) ? fs.glob(state.cwd, name).filter((m) => m.node.type === 'file') : [fs.resolve(state.cwd, name)];
-      if (!list[0]?.node) { io.print(NO_FILE); continue; }
+      if (!list[0]?.node) { io.print(MSG.NO_FILE); continue; }
       for (const res of list) {
-        if (res.node.type === 'dir' || res.locked) { io.print(DENIED); continue; }
+        if (res.node.type === 'dir' || res.locked) { io.print(MSG.DENIED); continue; }
         if (names.length > 1 || list.length > 1) io.print(`\n${list.length > 1 ? res.node.name : name}\n\n`);
         if (res.node.binary) {
           io.print('%PDF-1.7\n%âãÏÓ\n1 0 obj <</Type /Catalog /Pages 2 0 R>> ÿØÿà\u0000JFIF ... [binary data]', 'dim');
@@ -465,8 +463,7 @@ export function createShell({ term, data, actions }) {
       return;
     }
     const prefix = rest.trim().toUpperCase();
-    const all = { ...state.env };
-    const rows = Object.entries(all).filter(([k]) => k.toUpperCase().startsWith(prefix)).sort(([a], [b]) => a.localeCompare(b));
+    const rows = Object.entries(state.env).filter(([k]) => k.toUpperCase().startsWith(prefix)).sort(([a], [b]) => a.localeCompare(b));
     if (!rows.length) return io.print(`Environment variable ${rest.trim()} not defined`);
     rows.forEach(([k, v]) => io.print(`${k}=${v}`));
   });
@@ -660,8 +657,8 @@ export function createShell({ term, data, actions }) {
     if (!names.length) return io.print(SYNTAX);
     for (const name of names) {
       const res = fs.resolve(state.cwd, name);
-      if (res?.locked || res?.node?.locked) { io.print(DENIED); continue; }
-      if (!res?.node) { io.print(NO_FILE); continue; }
+      if (res?.locked || res?.node?.locked) { io.print(MSG.DENIED); continue; }
+      if (!res?.node) { io.print(MSG.NO_FILE); continue; }
       if (res.node.type !== 'dir') { io.print('The directory name is invalid.'); continue; }
       if (busy(res.segs)) { io.print(MSG.BUSY); continue; }
       if (res.node.children.size && !flags.includes('/s')) { io.print('The directory is not empty.'); continue; }
@@ -679,7 +676,7 @@ export function createShell({ term, data, actions }) {
     if (!names.length) return io.print(SYNTAX);
     for (const name of names) {
       const one = fs.resolve(state.cwd, name);
-      if (one?.locked || one?.node?.locked) { io.print(DENIED); continue; }
+      if (one?.locked || one?.node?.locked) { io.print(MSG.DENIED); continue; }
       const pattern = one?.node?.type === 'dir' ? `${name.replace(/[\\/]+$/, '')}\\*` : name;
       const matches = fs.glob(state.cwd, pattern).filter(isFile);
       const where = formatPath(fs.absolute(state.cwd, pattern));
@@ -713,7 +710,7 @@ export function createShell({ term, data, actions }) {
 
     if (dest === '+,,') {
       const res = fs.resolve(state.cwd, src);
-      if (!res?.node || res.node.type !== 'file') return io.print(NO_FILE);
+      if (!res?.node || res.node.type !== 'file') return io.print(MSG.NO_FILE);
       if (fsTry(io, () => fs.touch(res.segs)) && !silent) io.print(copied(1));
       return;
     }
@@ -721,15 +718,15 @@ export function createShell({ term, data, actions }) {
     let sources;
     if (/^nul$/i.test(src)) {
       if (!dest) return io.print(SYNTAX);
-      sources = [{ node: makeFile('nul', '') }];
+      sources = [{ node: file('nul', '') }];
     } else {
       const res = fs.resolve(state.cwd, src);
       sources = fs.glob(state.cwd, res?.node?.type === 'dir' ? `${src.replace(/[\\/]+$/, '')}\\*` : src).filter(isFile);
-      if (!sources.length) return io.print(NO_FILE);
+      if (!sources.length) return io.print(MSG.NO_FILE);
     }
 
     const d = dest ? fs.resolve(state.cwd, dest) : { segs: [...state.cwd], node: fs.get(state.cwd) };
-    if (d?.locked || d?.node?.locked) return io.print(DENIED);
+    if (d?.locked || d?.node?.locked) return io.print(MSG.DENIED);
     let count = 0;
     if (d?.node?.type === 'dir') {
       // Into a folder, each under its own name.
@@ -768,7 +765,7 @@ export function createShell({ term, data, actions }) {
     let dirSegs;
     let name;
     const d = dest ? fs.resolve(state.cwd, dest) : null;
-    if (d?.locked || d?.node?.locked) return io.print(DENIED);
+    if (d?.locked || d?.node?.locked) return io.print(MSG.DENIED);
     if (!dest || d?.node?.type === 'dir') { dirSegs = d?.segs ?? [...state.cwd]; name = res.node.name; } else {
       const t = fsTry(io, () => fs.target(state.cwd, dest));
       if (!t) return;
@@ -793,9 +790,9 @@ export function createShell({ term, data, actions }) {
     const [src, dest] = namesOf(args);
     if (!src || !dest) return io.print(SYNTAX);
     const sources = fs.glob(state.cwd, src);
-    if (!sources.length) return io.print(NO_FILE);
+    if (!sources.length) return io.print(MSG.NO_FILE);
     const d = fs.resolve(state.cwd, dest);
-    if (d?.locked || d?.node?.locked) return io.print(DENIED);
+    if (d?.locked || d?.node?.locked) return io.print(MSG.DENIED);
     let files = 0;
     let dirs = 0;
     for (const s of sources) {
@@ -823,7 +820,7 @@ export function createShell({ term, data, actions }) {
     const [src, name] = namesOf(args);
     if (!src || !name || /[\\/]/.test(name)) return io.print(SYNTAX);
     const res = fs.resolve(state.cwd, src);
-    if (!res?.node || res.locked) return io.print(NO_FILE);
+    if (!res?.node || res.locked) return io.print(MSG.NO_FILE);
     if (busy(res.segs)) return io.print(MSG.BUSY);
     const parent = res.segs.slice(0, -1);
     const existing = fs.get([...parent, name]);
@@ -907,7 +904,7 @@ export function createShell({ term, data, actions }) {
     if (one || sub === 'log') unlock('git');
     if (one) return io.print(one);
     if (sub === 'log') {
-      [...r.experience].forEach((j, i) => {
+      r.experience.forEach((j, i) => {
         const hash = [...`${j.company}${j.start}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).padStart(7, '0').slice(0, 7);
         io.print([el('span', { className: 'accent' }, `commit ${hash}${i === 0 ? ' (HEAD -> main)' : ''}`)]);
         const promoted = r.experience[i + 1]?.company === j.company;
@@ -1177,7 +1174,7 @@ export function createShell({ term, data, actions }) {
   const ANSWER = 'Correct. But what was the question?';
   const HI = "Hi there! Type 'help' to see what I can do.";
   const EGGS = {
-    sudo: [SUDO, 'sudo'], su: [SUDO, 'sudo'], runas: [DENIED, 'sudo'],
+    sudo: [SUDO, 'sudo'], su: [SUDO, 'sudo'], runas: [MSG.DENIED, 'sudo'],
     vim: [VIM, 'editor'], vi: [VIM.replace('vim', 'vi'), 'editor'],
     nano: ["'nano' is not recognized. Try: echo some text > notes.txt (and >> to add a line).", 'editor'],
     ':q': [QUIT, 'editor'], ':q!': [QUIT, 'editor'], ':wq': [QUIT, 'editor'], ':x': [QUIT, 'editor'],
@@ -1231,7 +1228,7 @@ export function createShell({ term, data, actions }) {
     const [first, ...args] = tokenize(line);
     const name = first.toLowerCase();
     let rest = line.slice(line.toLowerCase().indexOf(name) + name.length).replace(/^ /, '');
-    if (name.startsWith('echo.') || name === 'echo.') return ctx.io.print(line.slice(5));
+    if (name.startsWith('echo.')) return ctx.io.print(line.slice(5));
 
     const a = aliases.get(name);
     let command = commands.get(a ? a.to : name);
@@ -1262,9 +1259,8 @@ export function createShell({ term, data, actions }) {
 
   const FILTERS = {
     findstr: (lines, args) => {
-      const flags = args.filter((a) => a.startsWith('/')).map((a) => a.toLowerCase());
-      const pat = args.filter((a) => !a.startsWith('/')).join(' ');
-      const inv = flags.includes('/v');
+      const pat = namesOf(args).join(' ');
+      const inv = flagsOf(args).includes('/v');
       // Case-insensitive even without /I: friendlier for visitors.
       return lines.filter((l) => l.toLowerCase().includes(pat.toLowerCase()) !== inv);
     },
@@ -1330,7 +1326,7 @@ export function createShell({ term, data, actions }) {
       return [...new Set([...names.sort(), ...fs.completions(state.cwd, token)])];
     }
     const cmdName = tokenize(head)[0]?.toLowerCase();
-    if (['theme'].includes(cmdName)) return Object.keys(THEMES).filter((t) => t.startsWith(token.toLowerCase()));
+    if (cmdName === 'theme') return Object.keys(THEMES).filter((t) => t.startsWith(token.toLowerCase()));
     if (['help', 'man'].includes(cmdName)) return [...commands.keys()].filter((n) => n.startsWith(token.toLowerCase()));
     return fs.completions(state.cwd, token, { dirsOnly: ['cd', 'chdir', 'tree', 'rd', 'rmdir'].includes(cmdName) });
   }
@@ -1415,6 +1411,5 @@ export function createShell({ term, data, actions }) {
     execute,
     complete,
     startup,
-    renderPrompt,
   };
 }

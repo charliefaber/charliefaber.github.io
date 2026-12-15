@@ -4,8 +4,8 @@
 
 const enc = new TextEncoder();
 
-export const FS_KEY = 'cf:fs';
-export const QUOTA = 256 * 1024; // bytes of visitor data; well under localStorage limits
+const FS_KEY = 'cf:fs';
+const QUOTA = 256 * 1024; // bytes of visitor data; well under localStorage limits
 
 /** Errors carry cmd.exe's exact wording, so the shell can print them as-is. */
 export class FsError extends Error {
@@ -36,16 +36,14 @@ const weigh = (node) => node.name.length + 24 + (node.type === 'dir'
   ? [...node.children.values()].reduce((s, c) => s + weigh(c), 0)
   : String(node.content ?? '').length);
 
-const nowDate = () => new Date();
-
 function dir(name, children = [], extra = {}) {
-  const node = { type: 'dir', name, children: new Map(), mtime: extra.mtime ?? new Date(), ...extra };
+  const node = { type: 'dir', name, children: new Map(), mtime: new Date(), ...extra };
   for (const c of children) node.children.set(c.name.toLowerCase(), c);
   return node;
 }
 
-function file(name, content, extra = {}) {
-  return { type: 'file', name, content, size: extra.size ?? enc.encode(content).length, mtime: extra.mtime ?? new Date(), ...extra };
+export function file(name, content, extra = {}) {
+  return { type: 'file', name, content, size: enc.encode(content).length, mtime: new Date(), ...extra };
 }
 
 /** A bare year like "2023" (month unknown). */
@@ -329,7 +327,7 @@ export class FileSystem {
     this.reserve(text.length - String(existing?.content ?? '').length + (existing ? 0 : name.length + 24));
     const node = file(existing?.name ?? name, text, props?.binary ? { binary: true, url: props.url, size: props.size } : {});
     dir.children.set(name.toLowerCase(), node);
-    dir.mtime = nowDate();
+    dir.mtime = new Date();
     this.save();
     return node;
   }
@@ -350,7 +348,7 @@ export class FileSystem {
           this.reserve(part.length + 24);
           child = dir(part);
           node.children.set(part.toLowerCase(), child);
-          node.mtime = nowDate();
+          node.mtime = new Date();
           created = true;
         } else if (child.type !== 'dir') {
           throw new FsError(`A subdirectory or file ${input} already exists.`);
@@ -371,7 +369,7 @@ export class FileSystem {
     this.assertWritable(node);
     const parent = this.get(segs.slice(0, -1));
     parent.children.delete(node.name.toLowerCase());
-    parent.mtime = nowDate();
+    parent.mtime = new Date();
     this.save();
   }
 
@@ -396,7 +394,7 @@ export class FileSystem {
     }
     this.reserve(weigh(node) - (existing ? weigh(existing) : 0));
     parent.children.set(key, node);
-    parent.mtime = nowDate();
+    parent.mtime = new Date();
     this.save();
   }
 
@@ -419,7 +417,7 @@ export class FileSystem {
     from.children.delete(node.name.toLowerCase());
     node.name = name;
     to.children.set(name.toLowerCase(), node);
-    from.mtime = to.mtime = nowDate();
+    from.mtime = to.mtime = new Date();
     this.save();
   }
 
@@ -428,7 +426,7 @@ export class FileSystem {
     const node = this.get(segs);
     if (!node) throw new FsError(MSG.NO_FILE);
     this.assertWritable(node);
-    node.mtime = nowDate();
+    node.mtime = new Date();
     this.save();
   }
 
@@ -505,7 +503,5 @@ export class FileSystem {
 /** True when `inner` is `outer` or somewhere inside it. */
 export const within = (inner, outer) => outer.length <= inner.length
   && outer.every((s, i) => s.toLowerCase() === inner[i].toLowerCase());
-
-export { file as makeFile };
 
 export const formatPath = (segs) => `C:\\${segs.join('\\')}`;
