@@ -31,3 +31,6 @@ exclude:
   - package.json
   - package-lock.json
   - tests/
+  - Gemfile
+  - Gemfile.lock
+  - docker-compose.yml

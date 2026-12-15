@@ -1,0 +1,16 @@
+# Local preview with live reload: `docker compose up`, then open http://localhost:4000/?site
+# Saving any file rebuilds the site and refreshes the browser. Ctrl+C to stop.
+services:
+  site:
+    image: ruby:3.3
+    working_dir: /srv/jekyll
+    command: sh -c "bundle install --quiet && bundle exec jekyll serve --host 0.0.0.0 --livereload --force_polling"
+    ports:
+      - "4000:4000"   # the site
+      - "35729:35729" # live reload
+    volumes:
+      - .:/srv/jekyll
+      - gems:/usr/local/bundle # cache gems between runs
+
+volumes:
+  gems:
