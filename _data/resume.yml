@@ -25,13 +25,13 @@ experience:
     start: 2025-04-01
     end: Present
     highlights:
-      - Own the architecture of the Salesforce ↔ NetSuite ERP integration, including async and batch contract and subscription sync, fallout processing, and automated retries; resolved ~75 sync defects.
-      - Own vendor identity and provisioning with WeddingPro, including SAML Just-in-Time SSO, the Freemium provisioning endpoint with consent flags for Data Cloud, and a no-purge process for moving business profiles between accounts.
-      - Lead platform security and access design by migrating integrations from SOAP login to OAuth and Connected Apps, enforcing HTTPOnly, and introducing least-privilege admin and read-only AI-debugging profiles.
-      - Designed the CPQ discount guardrails, tiered approval matrix, and Deal Desk rules that block bad-debt risk at the point of quoting.
-      - Architected contract compliance, including versioned Terms of Purchase on every contract, the February 2026 Terms of Purchase rollout, US sales tax and quote checkbox disclosures, and Vertex tax-exemption certificates.
-      - Extended Click-to-Cancel with retention offers and guardrails, plus buyer's-remorse cancellation automation (including Colorado's 72-hour window).
-      - Run release engineering and platform health, managing 43+ production releases with Copado governance and resolving 541 production defects since 2021, 159 of them Blocker or Critical.
+      - Own the Salesforce to NetSuite ERP integration that syncs every contract and subscription to finance, adding fallout handling and automated retries that reached zero permanent failures across 15,000+ callouts.
+      - Building Global Self Checkout (GSCO), the successor to the original Self Checkout, which pairs a Revenue Cloud (RLM/RCA) back end with a unified portal so self-service buyers and sales reps sell from one product catalog.
+      - Launched a Click-to-Cancel flow with targeted retention offers that saved more than 1,300 vendor contracts in its first year, while the quarterly save rate more than doubled from 7% to 15%.
+      - Designed discount guardrails and Deal Desk rules, and average new-business discount fell from 36% to 31%.
+      - Own vendor identity and provisioning across Salesforce and WeddingPro with SAML Just-in-Time SSO and provisioning APIs, and hardened security by moving integrations to OAuth and adding least-privilege profiles.
+      - Met legal deadlines for sales-tax disclosures, Terms of Purchase versioning, and Colorado cancellation rules.
+      - Resolved 541 defects across 43+ releases as Critical and Blocker bugs fell from about 51 a month to 4.
 
   - role: Lead Software Engineer
     company: The Knot Worldwide
@@ -39,12 +39,10 @@ experience:
     start: 2021-11-01
     end: 2025-04-01
     highlights:
-      - Led the implementation of a Quote-to-Cash system on a new Salesforce org, integrating Salesforce CPQ, Stripe, NetSuite, and WeddingPro, and moved support cases from round-robin to Service Cloud Omni-Channel routing.
-      - Built the vendor billing portal on Experience Cloud, where vendors pay invoices, view statements and contracts, and manage payment methods (card, ACH, 3D Secure) without contacting support.
-      - Migrated account, contract, and subscription data for 500,000+ customers across Salesforce instances in support of a CPQ implementation.
-      - Took the program through system integration testing, UAT, and the June–July 2023 production cutover, then resolved 48 Blocker bugs during hypercare.
-      - Built Self Checkout end to end, from an API that creates accounts, business profiles, and opportunities to a Stripe-backed checkout page, launching self-service purchasing for new vendors in December 2024, and launched the Click-to-Cancel cancel wizard.
-      - Authored The Knot's Salesforce development standards and performed 82 peer code and metadata reviews.
+      - Led the Quote-to-Cash rebuild on a new Salesforce org integrating CPQ, Stripe, NetSuite, and WeddingPro, then ran testing and the mid-2023 cutover and fixed 48 Blocker bugs to stabilize production after go-live.
+      - Built Stripe payments and a vendor billing portal that has processed 24,000+ payments from 10,000+ vendors.
+      - Migrated account, contract, and subscription data for 500,000+ customers across Salesforce instances.
+      - Authored The Knot's Salesforce development standards, completed 82 code reviews, and built Apex libraries.
 
   - role: Senior Salesforce Developer
     company: Cognizant
@@ -88,6 +86,7 @@ skills:
         Lightning Web Components,
         Flows,
         CPQ,
+        Revenue Cloud,
         Billing,
         Advanced Approvals,
         Service Cloud & Omni-Channel,
