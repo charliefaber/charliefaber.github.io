@@ -245,12 +245,13 @@ export function createShell({ term, data, actions }) {
     if (args[0]) return showHelp(args[0], io);
     const row = (c) => io.print([io.cmd(c.name.toUpperCase(), c.name), ' '.repeat(Math.max(1, 14 - c.name.length)), c.summary]);
     io.print('For more information on a specific command, type HELP command-name');
-    for (const c of commands.values()) if (c.group === 'cmd' && !c.hidden) row(c);
+    // Only the basics are listed; the rest are left for visitors to discover.
+    for (const n of ['cd', 'dir', 'type', 'cls', 'echo', 'md', 'copy', 'move', 'del', 'start', 'exit', 'shutdown']) row(commands.get(n));
     io.print('');
     io.print('PORTFOLIO COMMANDS', 'accent');
     for (const c of commands.values()) if (c.group === 'portfolio' && !c.hidden) row(c);
     io.print('');
-    io.print('Unix habits welcome: ls, cat, cp, mv, rm, mkdir, touch, grep, pwd, history... all work as aliases.', 'dim');
+    io.print('Unix habits welcome: ls, cat, cp, mv, rm... work as aliases. There is more to find.', 'dim');
     io.print('Redirect output with > and >>, pipe with |, chain with &. Your files stay in this browser.', 'dim');
     io.print('Keys: Tab complete · ↑/↓ history · F3 last command · Esc clear line · Ctrl+C cancel · Ctrl+L clear', 'dim');
   });
