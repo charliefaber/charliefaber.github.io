@@ -99,7 +99,7 @@ skills:
       [
         Quote-to-Cash,
         NetSuite,
-        Stripe (ACH, 3D Secure),
+        "Stripe (ACH, 3D Secure)",
         REST & SOAP APIs,
         SAML SSO & JIT provisioning,
         OAuth / Connected Apps,
