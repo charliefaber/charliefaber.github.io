@@ -91,7 +91,7 @@ layout: null
       </section>
 
       <section class="section container" id="experience" aria-labelledby="experience-h">
-        <h2 id="experience-h">Experience</h2>
+        <h2 id="experience-h" class="section__title"><span aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>type resume\experience.txt</span><span class="sr-only">Experience</span></h2>
         <ol class="timeline">
           {%- for job in r.experience %}
           <li class="job">
@@ -113,7 +113,7 @@ layout: null
       </section>
 
       <section class="section container" id="skills" aria-labelledby="skills-h">
-        <h2 id="skills-h">Skills</h2>
+        <h2 id="skills-h" class="section__title"><span aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>type resume\skills.txt</span><span class="sr-only">Skills</span></h2>
         <div class="skills">
           {%- for g in r.skills %}
           <div class="skills__group">
@@ -125,7 +125,7 @@ layout: null
       </section>
 
       <section class="section container" id="education" aria-labelledby="education-h">
-        <h2 id="education-h">Education &amp; Certifications</h2>
+        <h2 id="education-h" class="section__title"><span aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>type resume\education.txt</span><span class="sr-only">Education &amp; Certifications</span></h2>
         <div class="cards">
           {%- for e in r.education %}
           <article class="card">
@@ -145,7 +145,7 @@ layout: null
       </section>
 
       <section class="section container" id="blog" aria-labelledby="blog-h">
-        <h2 id="blog-h">Blog</h2>
+        <h2 id="blog-h" class="section__title"><span aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>dir blog</span><span class="sr-only">Blog</span></h2>
         {%- if site.posts.size > 0 %}
         <ul class="posts">
           {%- for post in site.posts %}
@@ -162,7 +162,7 @@ layout: null
       </section>
 
       <section class="section container" id="contact" aria-labelledby="contact-h">
-        <h2 id="contact-h">Contact</h2>
+        <h2 id="contact-h" class="section__title"><span aria-hidden="true"><span class="prompt">C:\Faber&gt;</span>type contact.txt</span><span class="sr-only">Contact</span></h2>
         <p>The fastest way to reach me is email.</p>
         <ul class="contact">
           <li><span>Email</span><a href="mailto:{{ r.email }}">{{ r.email }}</a></li>
