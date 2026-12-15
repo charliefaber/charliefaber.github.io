@@ -6,7 +6,7 @@ const HISTORY_KEY = 'cf:history';
 const HISTORY_MAX = 100;
 
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const isTouch = () => matchMedia('(pointer: coarse)').matches;
+const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
 export class AbortedError extends Error {
   constructor() { super('aborted'); this.name = 'AbortedError'; }
@@ -21,7 +21,7 @@ export function sleep(ms, signal) {
   });
 }
 
-const store = {
+export const store = {
   get(key, fallback) {
     try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
   },
@@ -29,7 +29,6 @@ const store = {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode etc. */ }
   },
 };
-export { store };
 
 /** Element factory: el('span', {className: 'x'}, 'text', child) */
 export function el(tag, { dataset, ...props } = {}, ...children) {
@@ -59,9 +58,7 @@ export class Terminal {
   /* ---------------- output ---------------- */
 
   print(content = '', className = '') {
-    const line = el('div', { className: className ? `line ${className}` : 'line' });
-    if (typeof content === 'string') line.textContent = content;
-    else line.append(...[content].flat().filter((c) => c != null));
+    const line = el('div', { className: className ? `line ${className}` : 'line' }, content);
     this.dom.output.append(line);
     this.trim();
     this.scrollToBottom();
