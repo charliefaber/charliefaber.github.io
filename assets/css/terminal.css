@@ -19,7 +19,9 @@ html[data-view='terminal'] body { overflow: hidden; }
 
   position: fixed;
   inset: 0;
-  height: 100dvh;
+  /* --vv-* track the visual viewport (set in terminal.js) so the mobile keyboard can't cover the prompt */
+  top: var(--vv-top, 0);
+  height: var(--vv-height, 100dvh);
   display: grid;
   grid-template-rows: auto 1fr auto;
   background: var(--t-bg);
