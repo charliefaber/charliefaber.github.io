@@ -86,7 +86,7 @@ experience:
 education:
   - degree: Master of Science in Computer Science
     focus: Artificial Intelligence
-    coursework: [Machine Learning, Deep Learning, NLP, Artificial Intelligence, Information Security]
+    coursework: [Machine Learning, Deep Learning, Natural Language Processing, Artificial Intelligence, Information Security]
     school: Georgia Institute of Technology
     location: Atlanta, GA
     year: 2026
@@ -94,6 +94,7 @@ education:
     school: Georgia College & State University
     location: Milledgeville, GA
     year: "2017"
+    coursework: [Data Structures, Analysis of Algorithms, Databases, Software Engineering, Operating Systems, Computer Organization & Architecture, Object-Oriented Programming, Probability & Statistics]
 
 skills:
   - group: Salesforce
