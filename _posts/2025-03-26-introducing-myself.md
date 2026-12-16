@@ -2,7 +2,6 @@
 layout: post
 title: "Introducing Myself"
 date: 2025-03-26
-published: false # unpublished until there are real posts; delete this line to bring it back
 excerpt: "Read about my journey, experience, and the inspiration behind creating this website."
 ---
 
