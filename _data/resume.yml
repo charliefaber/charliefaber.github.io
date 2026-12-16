@@ -86,6 +86,7 @@ experience:
 education:
   - degree: Master of Science in Computer Science
     focus: Artificial Intelligence
+    coursework: [Machine Learning, Deep Learning, NLP, Artificial Intelligence, Information Security]
     school: Georgia Institute of Technology
     location: Atlanta, GA
     year: 2026

@@ -61,3 +61,15 @@ document.querySelectorAll('a[href="/?terminal"]').forEach((a) => a.setAttribute(
 if (html.dataset.view === 'terminal') loadTerminal().then((t) => t.autoFocus());
 
 initFlipboard();
+
+// Education cards with coursework flip over on click; only the face showing is reachable by keyboard and screen readers.
+document.querySelectorAll('.flipcard').forEach((card) => {
+  const [front, back] = card.querySelectorAll('.flipcard__face');
+  const btn = card.querySelector('.flipcard__toggle');
+  btn.addEventListener('click', () => {
+    const flipped = card.classList.toggle('is-flipped');
+    btn.setAttribute('aria-expanded', flipped);
+    front.inert = flipped;
+    back.inert = !flipped;
+  });
+});
