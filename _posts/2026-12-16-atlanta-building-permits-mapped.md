@@ -31,7 +31,7 @@ You can narrow it to one kind of work (new construction, demolition, renovation,
 trade work like plumbing and electrical) or switch from the grid to the city's neighborhoods.
 How every number is calculated is on the [methodology page](/atl-permits/methodology.html).
 
-## Three things the records show
+## Four things the records show
 
 **The housing bust is unmistakable.** In 2006 the city issued 2,450 permits for new
 construction. By 2010 it issued 375, a drop of 85%. Overall permitting fell by about half,
@@ -46,6 +46,25 @@ Reynoldstown, almost all of them along the eastern and southern arcs of the Belt
 half a mile of the BeltLine's route, built and planned, the share of the city's new
 construction rose from 25% in 2000–07 to 32% in 2016–25.
 
+**West and southwest Atlanta caught up in the late 2010s.** Through the mid-2010s, the
+neighborhoods west and southwest of downtown drew a small share of the city's new
+construction: in 2014, 73 of its 923 new-construction permits (8%). Then the numbers climbed
+quickly. West Atlanta went from 35 new-construction permits in 2014 to 387 in 2021 and 434 in
+2024; southwest Atlanta from 38 in 2014 to 219 in 2018 and 353 in 2024. In 2023 and 2024 the
+two together accounted for about 41% of all new construction in the city. Renovations and
+additions rose first: west Atlanta's went from 94 in 2014 to 500 in 2019, southwest Atlanta's
+from 199 to 840.
+
+It wasn't one big project. Sixteen west-side neighborhoods and fifteen in the southwest each
+had at least 20 new-construction permits from 2020 to 2024. In the west, Mays went from none
+in 2013–15 to 217, Bankhead/Bolton from none to 128, English Avenue from none to 127 and Grove
+Park from 3 to 105, alongside Rockdale (57 to 286) and West Highlands (33 to 183). In the
+southwest, Greenbriar went from 3 to 136, Oakland City from 1 to 129 and Ben Hill from 8 to 86.
+Teardowns followed by rebuilds, rare in either area before, reached 170 in the west and 105 in
+the southwest over 2020–24. The pandemic shows up differently: southwest Atlanta's total
+permits fell by a third in 2020, most of it trade work like plumbing, electrical and HVAC,
+while new construction kept rising in both. To see it, pick **New**, switch to **Neighborhood** and slide from 2014 to 2024.
+
 **Teardowns cluster.** The map flags a demolition followed by new construction on the same lot
 within three years. Since 2010, Kirkwood leads with 356, followed by Morningside/Lenox Park
 (289), Midtown (234), Reynoldstown (200), Old Fourth Ward (185) and Grant Park (166). Pick
@@ -54,6 +73,10 @@ within three years. Since 2010, Kirkwood leads with 356, followed by Morningside
 None of this says why. Permits record what owners applied for and the city approved; they
 don't explain the market behind them. But they're a precise, street-level record of where
 the city has been rebuilt.
+
+*West Atlanta here means Neighborhood Planning Units (NPUs) G, H, J, K and L, west and
+northwest of downtown; southwest Atlanta means NPUs I, P, Q, R, S, T and X. NPUs are the
+city's official groupings of neighborhoods.*
 
 ## What to keep in mind
 
