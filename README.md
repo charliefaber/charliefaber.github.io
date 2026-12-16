@@ -8,6 +8,7 @@ Personal resume site, with a `C:\Faber>` terminal one click away. Plain GitHub P
 | --- | --- |
 | Resume (experience, education, skills, certs) | `_data/resume.yml` — feeds both the HTML site **and** the terminal's files |
 | Blog posts | `_posts/YYYY-MM-DD-title.md` — appear on the site, in the RSS feed, and in `C:\Faber\blog` |
+| Atlanta permit map | `atl-permits/` — the built site from the `atl-permit-heatmap` repo (`make site`, then copy `web/dist/` here, minus `lib/`); embedded in its blog post |
 | PDF resume | `charlie-faber-resume.pdf` (keep the name: it's what Google shows). Set Title/Author in Word → File → Info → Properties before exporting. |
 | Photo, preview card | `assets/img/charlie-faber-{320,640}.jpg`, `assets/img/og.jpg` (1200×630) |
 | Hero numbers, availability line | `stats` and `availability` in `_data/resume.yml` |
