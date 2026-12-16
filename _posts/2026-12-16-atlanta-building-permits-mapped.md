@@ -72,7 +72,9 @@ identifies a person: residential addresses appear only as a block, and names and
 descriptions are never published.
 
 The full methodology, with every rule and threshold, is on the
-[methodology page](/atl-permits/methodology.html).
+[methodology page](/atl-permits/methodology.html). The code for the archive, the data pipeline
+and the map is on GitHub at
+[charliefaber/atl-permit-heatmap](https://github.com/charliefaber/atl-permit-heatmap).
 
 *Data through December 10, 2026. Sources: City of Atlanta (Accela Citizen Access, open data
 portal, Department of City Planning GIS); US Census Bureau geocoder; US Bureau of Labor
