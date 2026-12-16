@@ -280,6 +280,18 @@ html:not([data-view]) .hero__prompt, html:not([data-view]) .btn--term { display:
 .card__focus { color: var(--accent); font-weight: 500; }
 .card__muted { color: var(--muted); font-family: var(--font-mono); }
 
+/* Flip card: both faces share one grid cell, so the card is as tall as the taller face */
+.flipcard { position: relative; perspective: 1200px; }
+.flipcard__inner { display: grid; height: 100%; transform-style: preserve-3d; transition: transform .6s var(--ease-out); }
+.flipcard.is-flipped .flipcard__inner { transform: rotateY(180deg); }
+.flipcard__face { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: border-color .2s; }
+.flipcard__back { transform: rotateY(180deg); align-content: space-between; }
+.flipcard__back .tags { margin-top: .5rem; }
+.flipcard__hint { margin-top: .5rem; color: var(--accent); font: .85rem var(--font-mono); }
+.flipcard__toggle { position: absolute; inset: 0; z-index: 1; background: none; border: 0; border-radius: var(--radius); cursor: pointer; }
+.flipcard__toggle:focus-visible { outline: 2px dashed var(--accent); outline-offset: 3px; }
+.flipcard:hover .flipcard__face { border-color: var(--accent); }
+
 .certs { list-style: none; padding: 0; display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
 .certs li {
   display: flex; align-items: baseline; gap: .65rem;
@@ -346,5 +358,8 @@ html:not([data-view]) .hero__prompt, html:not([data-view]) .btn--term { display:
   .section, .hero { padding-block: 1rem; }
   .job { break-inside: avoid; grid-template-columns: 1fr; }
   .job__head { position: static; }
+  .flipcard__inner, .flipcard__back { transform: none !important; }
+  .flipcard__face { grid-area: auto; backface-visibility: visible; }
+  .flipcard__toggle, .flipcard__hint { display: none; }
   a { color: inherit; text-decoration: none; }
 }

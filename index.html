@@ -188,12 +188,32 @@ layout: null
         <h2 id="education-h" class="section__title">Education &amp; Certifications</h2>
         <div class="cards">
           {%- for e in r.education %}
+          {%- if e.coursework %}
+          <article class="flipcard">
+            <div class="flipcard__inner">
+              <div class="card flipcard__face">
+                <h3>{{ e.degree }}</h3>
+                {% if e.focus %}<p class="card__focus">Focus: {{ e.focus }}</p>{% endif %}
+                <p>{{ e.school }} · {{ e.location }}</p>
+                <p class="card__muted">{{ e.year }}</p>
+                <span class="flipcard__hint" aria-hidden="true">↻ Coursework</span>
+              </div>
+              <div class="card flipcard__face flipcard__back" id="coursework-{{ forloop.index }}" inert>
+                <h3>Coursework</h3>
+                <ul class="tags">{% for c in e.coursework %}<li>{{ c }}</li>{% endfor %}</ul>
+                <span class="flipcard__hint" aria-hidden="true">↻ Back</span>
+              </div>
+            </div>
+            <button class="flipcard__toggle" type="button" aria-expanded="false" aria-controls="coursework-{{ forloop.index }}"><span class="sr-only">Coursework for {{ e.degree }}</span></button>
+          </article>
+          {%- else %}
           <article class="card">
             <h3>{{ e.degree }}</h3>
             {% if e.focus %}<p class="card__focus">Focus: {{ e.focus }}</p>{% endif %}
             <p>{{ e.school }} · {{ e.location }}</p>
             <p class="card__muted">{{ e.year }}</p>
           </article>
+          {%- endif %}
           {%- endfor %}
         </div>
         <h3 class="subhead" id="certifications">{{ r.certifications | size }} Salesforce certifications</h3>
