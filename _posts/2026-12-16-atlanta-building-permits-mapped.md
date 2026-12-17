@@ -18,14 +18,15 @@ for its details. [Open the full map ↗](/atl-permits/)*
 
 ## What you're looking at
 
-The map shows permits issued in the 12 months up to the date on the slider. Zoomed out, the
-shading shows where they concentrate. Zoom in and it turns into circles, one per small grid
-cell, sized by the number of permits. Three buttons switch what's shown:
+The map shows permits issued in the 12 months up to the date on the slider. The shading
+shows where they concentrate, and darker means more. Zoom in and the grid cells get smaller, down
+to a few blocks across. Three buttons switch what's shown:
 
 - **Permits**: how many were issued.
 - **Value ($)**: the declared cost of the work, in today's dollars.
 - **Change**: each area's last 12 months compared with its own long-run average. Blue is
-  busier than usual, orange quieter.
+  busier than usual, orange quieter and purple marks places with little history. Places close to
+  their usual level are left clear.
 
 You can narrow it to one kind of work (new construction, demolition, renovation, additions,
 trade work like plumbing and electrical) or switch from the grid to the city's neighborhoods.
@@ -54,7 +55,7 @@ NPUs I, P, Q, R, S, T and X.*
 - **A permit isn't a finished building.** Some expire unused, and some work never gets one.
 - **Dollar values are patchy.** Only about 4% of permits on the map list a value. Values are
   fairly complete for 2009–2014 and from late 2022, and mostly missing in between; the map
-  hatches areas where they're thin.
+  hatches neighborhoods where they're thin.
 - **The last year includes the system switch.** The latest 12 months show about 11% fewer
   permits than the year before, but part of that dip is the city's software change and its
   backlog, not construction. The timeline marks the period.
